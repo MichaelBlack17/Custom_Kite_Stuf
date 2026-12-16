@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="420" viewBox="0 0 1280 420">
+  <title>Custom Kite Stuf</title>
+  <desc>Эскиз оранжевой ручки над бирюзовой палубой кайтборда с разметкой креплений.</desc>
+  <defs>
+    <linearGradient id="sea" x2="1" y2=".3">
+      <stop stop-color="#081928"/><stop offset="1" stop-color="#074650"/>
+    </linearGradient>
+    <linearGradient id="deck" x2=".2" y2="1">
+      <stop stop-color="#42f5d6"/><stop offset=".35" stop-color="#10bfb7"/><stop offset="1" stop-color="#086877"/>
+    </linearGradient>
+    <linearGradient id="grip" x2=".15" y2="1">
+      <stop stop-color="#ffbf60"/><stop offset=".17" stop-color="#ff893b"/><stop offset=".77" stop-color="#ff5729"/><stop offset="1" stop-color="#cf341d"/>
+    </linearGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M0 0H36M0 0V36" stroke="#bcfff3" opacity=".14"/>
+    </pattern>
+    <pattern id="dots" width="11" height="9" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="2" fill="#753526"/><circle cx="4" cy="5.6" r="1.5" fill="#ffb157"/>
+    </pattern>
+    <path id="shell" fill-rule="evenodd" d="M0 0L45-112Q63-161 123-161H319Q373-161 392-112L440 0H371L334-88Q327-105 308-105H131Q111-105 104-86L69 0Z"/>
+    <path id="wave" d="M-50 388Q100 295 251 371T553 357T845 355"/>
+    <g id="bolt">
+      <ellipse rx="25" ry="10" fill="#083747" stroke="#86ffed" stroke-width="2"/>
+      <ellipse rx="12" ry="5" fill="#031e2e"/>
+      <path d="M-36 0H36M0-12V12" stroke="#82ffe4"/>
+    </g>
+  </defs>
+  <path fill="url(#sea)" d="M0 0H1280V420H0Z"/>
+  <path fill="url(#grid)" d="M525 0H1280V420H525Z"/>
+  <g fill="none" stroke="#3adeca" opacity=".22">
+    <use xlink:href="#wave" y="0"/>
+    <use xlink:href="#wave" y="7"/>
+    <use xlink:href="#wave" y="14"/>
+    <use xlink:href="#wave" y="21"/>
+    <use xlink:href="#wave" y="28"/>
+    <use xlink:href="#wave" y="35"/>
+    <use xlink:href="#wave" y="42"/>
+    <use xlink:href="#wave" y="49"/>
+    <use xlink:href="#wave" y="56"/>
+    <use xlink:href="#wave" y="63"/>
+    <use xlink:href="#wave" y="70"/>
+    <use xlink:href="#wave" y="77"/>
+    <use xlink:href="#wave" y="84"/>
+  </g>
+  <g transform="translate(690 302) rotate(-14)">
+    <path d="M-179 71L685 71V370H-179Z" fill="url(#deck)"/>
+    <path d="M-179 71L-179 370H-45L83 71Z M562 71L432 370H700V71Z" fill="#063a4c"/>
+    <path d="M-54 71L-180 363M583 71L453 370" stroke="#f4ffc7" stroke-width="9"/>
+    <path d="M-38 71L-168 370M602 71L472 370" stroke="#ffa153" stroke-width="5"/>
+    <path d="M-179 71H690" stroke="#9affeb" stroke-width="3"/>
+    <path d="M-179 113H680M-30 139H530" stroke="#022e40" stroke-dasharray="8 8"/>
+    <path d="M15 121L374 173L528 157L439 122Z" fill="#004554" opacity=".36"/>
+    <use xlink:href="#bolt" x="35" y="113"/><use xlink:href="#bolt" x="405" y="113"/>
+    <path d="M35 105V-5M405 105V-5" stroke="#ebffed" stroke-width="2" stroke-dasharray="6 6"/>
+    <path d="M35 39H405M27 47L43 31M397 47L413 31" stroke="#74e6d8" stroke-width="2"/>
+    <use xlink:href="#shell" transform="translate(25 -19)" fill="#ffca79"/>
+    <path fill="#9d3120" d="M69 0L94-19L131-105L111-126L83-95ZM371 0L396-19L465-19L440 0ZM0 0H69L94-19H25Z"/>
+    <path fill="#f37129" d="M440 0L465-19L417-131Q398-180 344-180L319-161Q373-161 392-112Z"/>
+    <path fill="#ffca79" d="M309-161H320L345-180H334Z"/>
+    <use xlink:href="#shell" fill="url(#grip)" stroke="#ffb457" stroke-width="2"/>
+    <rect x="126" y="-159" width="189" height="51" rx="14" fill="url(#dots)"/>
+    <g fill="none" stroke="#913024" stroke-width="14" stroke-linecap="round">
+      <path d="M51-49L77-109Q83-121 94-125M347-125Q358-122 364-108L389-49"/>
+    </g>
+    <g fill="none" stroke="#062e37" stroke-width="8" stroke-linecap="round">
+      <path d="M54-50L80-109Q86-119 96-124M350-124Q361-118 366-108L391-50"/>
+    </g>
+    <path d="M140-175H329M129-167H318" stroke="#ff973b" stroke-width="3" stroke-linecap="round"/>
+    <g fill="#fff5df" font-family="Arial,sans-serif" font-weight="bold" font-size="15">
+      <text x="22" y="-14">CKS</text>
+    </g>
+  </g>
+  <g transform="translate(69 0)" font-family="Arial, Helvetica, sans-serif">
+    <g transform="translate(0 60) skewX(-23)" fill="#ff8142">
+      <path d="M8 0H19V21H8ZM25 0H36V21H25ZM42 0H53V21H42Z"/>
+    </g>
+    <text x="68" y="77" fill="#b5e9e9" font-size="18" font-weight="bold" letter-spacing="3">KITEBOARD DESIGN</text>
+    <g font-size="106" font-weight="900" letter-spacing="-5">
+      <text y="183" fill="#f4fbfc">Custom</text>
+      <text y="281" fill="#50efce">Kite Stuf</text>
+    </g>
+    <text y="331" font-size="23" fill="#cee7eb" letter-spacing="1">3D configurator   /   STL + 3MF</text>
+  </g>
+</svg>
