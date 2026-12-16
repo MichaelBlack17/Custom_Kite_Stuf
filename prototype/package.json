@@ -1,0 +1,19 @@
+{
+  "name": "cks-geometry-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node verify.mjs",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "manifold-3d": "4.0.0",
+    "replicad": "1.2.2",
+    "replicad-opencascadejs": "1.2.1",
+    "vite": "8.4.4"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

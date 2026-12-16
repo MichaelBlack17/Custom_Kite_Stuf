@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Custom Kite Stuf · Концепции</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;--bg:#fff;--fg:#142337;--muted:#566779;--line:#dce3e9;--tint:#eff3f7;--primary:#175fde;--contrast:white;--active:#edf4ff;--logo:#175fde;--grid:#c9d4df76;--corner:8px;color:var(--fg);background:var(--bg);font:15px/1.35 "Segoe UI",Arial,sans-serif}
+body.surf{--bg:#081c2c;--fg:#f2fcff;--muted:#a2bcc8;--line:#234151;--tint:#102d40;--primary:#50efce;--contrast:#072834;--active:#103e45;--logo:#ff783d;--corner:14px}
+button,input{font:inherit;color:inherit}button{border:none;background:none;cursor:pointer;padding:0;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:hover{color:var(--primary)}:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
+svg{vertical-align:middle;flex-shrink:0}header,.row,.segment,footer,.brand,.tools,.board,.swatches,.nav{display:flex;align-items:center}
+header{height:74px;padding:0 3vw;gap:26px;border-bottom:1px solid var(--line);position:relative}
+.brand{font-size:21px;font-weight:800;letter-spacing:-.7px;gap:12px}
+.mark{display:inline-block;width:35px;height:24px;transform:skew(-22deg);background:repeating-linear-gradient(90deg,var(--logo) 0 8px,transparent 8px 13px);margin:0 3px}
+.segment{border-radius:var(--corner);padding:4px;background:var(--tint);gap:3px}
+.segment button{padding:9px 16px;font-size:14px;color:var(--muted);border-radius:calc(var(--corner) - 3px);flex:1}
+.segment .on{background:var(--bg);color:var(--primary);box-shadow:0 1px 5px #07172618}
+.surf .segment .on{background:#1b4653}
+header .segment{position:absolute;left:50%;transform:translateX(-50%)}
+.nav{margin-left:auto;gap:24px;font-weight:600;font-size:14px}
+main{display:grid;grid-template-columns:1fr clamp(396px,32vw,508px);min-height:calc(100dvh - 74px)}
+.stage{position:relative;overflow:hidden;background:linear-gradient(90deg,var(--grid) 1px, transparent 1px) center/34px 34px,linear-gradient(0deg,var(--grid) 1px, transparent 1px) center/34px 34px,radial-gradient(ellipse at 50% 45%,#fff,#edf3f9);isolation:isolate}
+.surf .stage{background:linear-gradient(135deg,#041828a6,transparent 64%,#03182655),url(sea.png) center/cover}
+.caption{position:absolute;top:6%;left:5%;z-index:1}
+.eyebrow{font:600 12px Consolas,monospace;letter-spacing:1.6px;color:var(--primary)}
+h1{font-size:clamp(34px,3.8vw,66px);line-height:1;margin:10px 0;letter-spacing:-.05em}
+.surf h1{font:italic 950 clamp(50px,5.6vw,86px)/.95 "Arial Black",Arial,sans-serif;letter-spacing:-.065em;text-transform:uppercase}
+.surf h1:after{content:"";display:inline-block;background:var(--logo);width:.19em;height:.19em;transform:skew(-14deg);margin-left:.07em}
+.sub{font-size:14px;color:var(--muted);font-weight:500}
+.dims{position:absolute;right:4%;top:6%;background:var(--bg);padding:11px 15px;border:1px solid var(--line);border-radius:var(--corner);font-size:13px;color:var(--muted);z-index:2}
+.dims.on{color:var(--primary);border-color:var(--primary)}
+.model{position:absolute;width:79%;top:51%;left:49%;transform:translate(-50%,-50%);transition:transform .28s}
+.model img{width:100%;display:block;filter:drop-shadow(3px 22px 14px #00233838)}
+.surf .model img{filter:drop-shadow(0 26px 18px #00131bb0)}
+.model:before{content:"";position:absolute;left:3%;top:79%;width:98%;height:13%;background:#102a4236;filter:blur(19px);transform:rotate(-12deg);border-radius:100%}
+.measure{position:absolute;inset:0;width:100%;overflow:visible;color:var(--primary)}
+[hidden]{display:none!important}
+.tools{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);background:var(--bg);border:1px solid var(--line);border-radius:var(--corner);box-shadow:0 6px 24px #0e263518;padding:5px}
+.tools button{width:44px;height:38px;border-radius:6px}
+.tools button:hover{background:var(--tint)}
+.tools span{font:600 13px Consolas,monospace;min-width:52px;text-align:center}
+.axis{position:absolute;left:5%;bottom:5%;width:74px}
+.surf .axis{display:none}
+aside{padding:26px clamp(22px,2.1vw,36px);border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;gap:19px}
+.row{justify-content:space-between;gap:8px}
+h2,h3{margin:0;letter-spacing:-.035em}h2{font-size:24px}h3{font-size:17px}
+aside .segment button{padding:7px 12px;font-size:13px}
+label,.label{display:block;color:var(--muted);font-size:13px;font-weight:600;margin-bottom:9px}
+.board{padding:14px;border:1px solid var(--line);border-radius:var(--corner);gap:13px;font-weight:600}
+.board small{font-weight:500;color:var(--muted);margin-left:auto}
+.board b{font:italic 900 17px "Arial Black",Arial;letter-spacing:-1.6px}
+.section{border-top:1px solid var(--line);padding-top:19px;display:grid;gap:16px}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.choice div{padding:12px 0;border:1px solid var(--line);border-radius:var(--corner);display:flex;justify-content:center;align-items:center;gap:9px;font-size:14px;font-weight:600}
+.choice .selected{color:var(--primary);background:var(--active);border-color:var(--primary)}
+.val{font:600 14px Consolas,monospace;background:var(--tint);padding:7px 11px;border-radius:6px}
+.track{height:5px;margin:14px 0 5px;background:linear-gradient(90deg,var(--primary) 55%,var(--line) 55%);border-radius:4px}
+.track:after{content:"";display:block;width:12px;height:12px;border:4px solid var(--primary);background:var(--bg);position:relative;left:53%;top:-7px;border-radius:50%}
+.switch{width:37px;border-radius:30px;background:var(--primary);padding:3px}
+.switch:after{content:"";display:block;width:16px;height:16px;background:var(--contrast);border-radius:50%;margin-left:auto}
+.swatches{gap:14px}.swatches button{width:30px;height:30px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px #8099a84d inset}
+.swatches .on{outline:2px solid var(--fg);outline-offset:3px}
+.accent{color:var(--primary);font-size:14px;font-weight:600}
+footer{gap:10px;border-top:1px solid var(--line);padding-top:19px}
+footer button{border:1px solid var(--line);height:50px;border-radius:var(--corner);padding:0 14px}
+footer .cta{flex:1;color:var(--contrast);background:var(--primary);border:none}
+.surf footer .cta{background:#ff783d;color:#071b2a}
+.surf h2,.surf .brand{font-style:italic;font-weight:850}
+footer .cta:hover{filter:brightness(.93);color:var(--contrast)}
+.dialog{position:fixed;inset:auto 0 18px;margin:auto;background:var(--fg);color:var(--bg);padding:14px 20px;max-width:90%;width:max-content;border-radius:12px;z-index:5}
+@media(min-width:861px) and (max-height:820px){aside{gap:13px;padding-block:18px}.section{gap:12px;padding-top:14px}footer{padding-top:14px}.model{width:min(78%,92vh)}}
+@media(max-width:860px){
+.measure text{font-size:41px;paint-order:stroke;stroke:var(--bg);stroke-width:11px;stroke-linejoin:round}.measure g:first-child{stroke-width:3}
+header{height:62px;padding:0 16px;gap:8px;justify-content:space-between}.brand{font-size:16px;gap:7px}.mark{width:24px;height:17px;background-size:9px;background-image:linear-gradient(90deg,var(--logo) 0 6px,transparent 6px)}
+.nav,header .segment svg,.axis,.dims span{display:none}
+header .segment{position:static;transform:none;padding:3px}header .segment button{font-size:12px;padding:8px 9px}
+main{display:block}.stage{height:clamp(280px,39dvh,445px);position:sticky;top:0;z-index:2;background-size:21px 21px,21px 21px,cover}
+.caption{top:15px;left:18px}.eyebrow{font-size:10px}.caption h1{font-size:28px;margin:5px 0}.surf h1{font-size:34px}.sub{display:none}
+.dims{top:14px;right:15px;padding:9px}.tools{bottom:9px;padding:2px}.tools button{width:37px;height:29px}.tools svg{width:16px}.tools span{font-size:12px}
+.model{width:min(74%,48dvh);top:51%}
+aside{padding:17px 18px 98px;gap:15px;border:0}h2{font-size:21px}.board{padding:12px}.section{padding-top:15px;gap:13px}
+footer{position:fixed;bottom:0;left:0;right:0;background:var(--bg);padding:12px 18px calc(12px + env(safe-area-inset-bottom));z-index:3}
+.swatches{justify-content:space-between;gap:7px}.swatches button{width:29px;height:29px}
+}
+@media(max-width:380px){.brand{font-size:14px}.brand .mark{display:none}.stage{height:280px}.row{font-size:14px}.model{width:73%}aside .segment button{padding:7px 9px}}
+@media(max-height:550px){.stage{position:relative}.model{width:min(66%,400px)}}
+</style>
+<body class="surf">
+<header><div class="brand"><i class="mark"></i>Custom Kite Stuf</div>
+<div class="segment" id="themes"><button><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18"/></svg>Engineering</button><button><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9Q5 6 9 9T16 9T23 9M2 15Q5 12 9 15T16 15T23 15"/></svg>Freeride</button></div>
+<div class="nav"><button data-demo><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6l2 3h8v12H4Z"/></svg> Мои проекты</button><button data-demo>RU ⌄</button></div></header>
+<main><div class="stage">
+<div class="caption"><div class="eyebrow">CKS–01　/　РУЧКА</div><h1>Classic</h1><div class="sub">PETG + TPU　·　Продольный хват</div></div>
+<button class="dims" aria-label="Показать размеры"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16 16 2l6 6L8 22zM6 12l3 3M10 8l3 3M14 4l3 3"/></svg><span>Размеры</span></button>
+<div class="model"><img src="handle.png" alt="Концепция оранжевой ручки Classic с тёмной накладкой">
+<svg class="measure" viewBox="0 0 1000 490"><g stroke="currentColor" stroke-width="1.6" fill="none">
+<path d="M98 456v101M940 273v101M98 542l360-78M583 437l357-78M87 535l22 14M929 352l22 14"/>
+<path d="M450 215H335M411 452H335M349 215V312M349 354V452M342 224l7-9 7 9M342 443l7 9 7-9"/></g>
+<g fill="currentColor" font-family="Consolas,monospace" font-size="24" font-weight="bold" text-anchor="middle">
+<text x="519" y="458" transform="rotate(-12 519 450)">180 мм</text><text x="349" y="340">73 мм</text></g></svg>
+</div>
+<svg class="axis" viewBox="0 0 78 78"><path stroke="#1666df" d="M25 51V13"/><path stroke="#e0664a" d="M25 51l37 12"/><path stroke="#03a484" d="M25 51L7 65"/><circle cx="25" cy="51" r="4" fill="#506275"/><g font-family="Consolas" font-weight="bold" font-size="12"><text x="22" y="11" fill="#1666df">Z</text><text x="65" y="68" fill="#cd4f31">X</text><text x="0" y="77" fill="#03836a">Y</text></g></svg>
+<div class="tools"><button aria-label="Уменьшить"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button><span>100%</span><button aria-label="Увеличить"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></svg></button><button aria-label="Сбросить вид"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></div>
+</div>
+<aside>
+<div class="row"><h2>Настройки</h2><div class="segment" id="mode"><button class="on">Basic</button><button>Advanced</button></div></div>
+<div><label>Доска</label><div class="board"><b>CKS</b> Demo Board <small>180 мм</small><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div></div>
+<div class="section"><h3>Геометрия</h3>
+<div class="choice"><div class="selected"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h3l3-12h8l3 12h3M10 10h4"/></svg>Classic · 0°</div><div><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h3l9-12h5L10 18h12M5 6h9"/></svg>Z-Handle · 90°</div></div>
+<div><div class="row">Просвет под ручкой <span class="val">73 мм</span></div><div class="track"></div></div>
+<div class="row" hidden id="advanced">Диаметр отверстий<span class="val">6,6 мм</span></div>
+<div class="row">Разделители пальцев<i class="switch"></i></div>
+<div class="row">Облегчающие прорези<i class="switch"></i></div>
+</div>
+<div class="section"><div class="row"><h3>Цвет корпуса</h3><button data-demo class="accent"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg>По фото</button></div>
+<div class="swatches"><button style="--c:#ff6716" aria-label="Оранжевый" class="on"></button><button style="--c:#ff3155" aria-label="Красный" class=""></button><button style="--c:#fbc637" aria-label="Жёлтый" class=""></button><button style="--c:#14d8af" aria-label="Бирюзовый" class=""></button><button style="--c:#3773fd" aria-label="Синий" class=""></button><button style="--c:#273243" aria-label="Графит" class=""></button><button style="--c:#f6f7fa" aria-label="Белый" class=""></button></div>
+<div class="row">Надпись<span class="val">CKS　<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15 16 3l5 5L9 20l-6 1zM14 5l5 5"/></svg></span></div></div>
+<footer><button data-demo aria-label="Сохранить проект"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-7-5-7 5z"/></svg></button><button data-demo class="cta"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Экспорт STL / 3MF</button></footer>
+</aside></main>
+<div class="dialog" role="status" hidden></div>
+<script>
+const $=q=>document.querySelector(q), pic=$('.model img')
+const buttons=(q,fn)=>{const all=[...document.querySelectorAll(q+' button')];return i=>{all.forEach((b,j)=>{b.onclick=()=>fn(j);b.classList.toggle('on',i===j);b.setAttribute('aria-pressed',i===j)})}}
+function dims(on){$('.measure').toggleAttribute('hidden',!on);$('.dims').classList.toggle('on',on);$('.dims').setAttribute('aria-pressed',on)}
+$('.dims').onclick=()=>dims($('.measure').hasAttribute('hidden'))
+const theme=buttons('#themes',i=>{location.hash=i?'freeride':'engineering'})
+function paint(){const dark=location.hash!=='#engineering';document.body.classList.toggle('surf',dark);theme(+dark);dims(!dark)}
+onhashchange=paint;paint()
+const mode=buttons('#mode',i=>{mode(i);$('#advanced').hidden=!i});mode(0)
+let zoom=100
+document.querySelectorAll('.tools button').forEach((b,i)=>b.onclick=()=>{zoom=i===2?100:Math.min(130,Math.max(60,zoom+(i?10:-10)));$('.tools span').textContent=zoom+'%';$('.model').style.transform='translate(-50%,-50%) scale('+zoom/100+')'})
+const color=buttons('.swatches',i=>{color(i);pic.style.filter=['','hue-rotate(-35deg)','hue-rotate(35deg)','hue-rotate(145deg)','hue-rotate(210deg)','grayscale(1) brightness(.53)','grayscale(1) brightness(1.9)'][i]+' drop-shadow(0 20px 14px #02152742)'})
+color(0)
+let timer
+document.querySelectorAll('[data-demo],.board,.choice,.switch,.track').forEach(el=>el.onclick=()=>{
+ const box=$('.dialog');box.hidden=false;box.textContent='Визуальный макет · функция в разработке';clearTimeout(timer);timer=setTimeout(()=>box.hidden=true,2200)
+})
+</script></body></html>

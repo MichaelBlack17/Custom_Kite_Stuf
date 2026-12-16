@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Custom Kite Stuf · Тест геометрии</title>
+<style>
+*{box-sizing:border-box}body{background:#081928;color:#edfaff;font:16px/1.5 system-ui;margin:0}main{max-width:920px;margin:auto;padding:6vh 5vw}header{color:#50efce;font-weight:700;letter-spacing:2px}h1{font-size:clamp(28px,5vw,48px);line-height:1.1;margin:.65em 0}p{color:#b4cfda}button,a{display:inline-block;padding:12px 18px;font:inherit;font-weight:600;background:#50efce;color:#081928;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.55}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px}article{padding:20px;background:#102e40;border-radius:14px}h2{margin:0}a{background:#214356;color:white;margin:4px;padding:8px;font-size:14px}#state{color:#ffac72;overflow-wrap:anywhere}strong{color:#50efce}small{display:block;color:#9ebccb;margin-top:24px}
+</style>
+<main><header>///　CUSTOM KITE STUF</header>
+<h1>Тест геометрии ручки</h1>
+<p>CKS-01　·　180 мм между креплениями　·　Хват 0° и 90°</p>
+<p>Сравните два ядра на этом устройстве. После замеров можно скачать тестовые STL. Образцы не проверены для катания.</p>
+<button id="run">Запустить сравнение</button> <span id="save"></span>
+<p id="state" role="status"></p><section></section>
+<small>Время в миллисекундах. Первая сборка для каждого угла и медиана пяти перестроений. Память — выделенная область WebAssembly после серии, без учёта остального браузера.</small></main>
+<script type="module" src="./bench.mjs"></script></html>
