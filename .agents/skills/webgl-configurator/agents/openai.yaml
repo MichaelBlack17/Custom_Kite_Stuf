@@ -1,0 +1,4 @@
+interface:
+  display_name: "Интерактивная 3D-сцена"
+  short_description: "Предпросмотр модели и управление камерой"
+  default_prompt: "Используй $webgl-configurator для задачи «Предпросмотр модели и управление камерой» в Custom Kite Stuf."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Дизайн интерфейса"
+  short_description: "Адаптивные экраны и темы конфигуратора"
+  default_prompt: "Используй $ui-design для задачи «Адаптивные экраны и темы конфигуратора» в Custom Kite Stuf."

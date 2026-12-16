@@ -1,0 +1,4 @@
+interface:
+  display_name: "Параметрическая геометрия"
+  short_description: "Построение профилей, опор и креплений"
+  default_prompt: "Используй $parametric-geometry для задачи «Построение профилей, опор и креплений» в Custom Kite Stuf."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Экспорт моделей"
+  short_description: "Подготовка STL, 3MF и конфигураций JSON"
+  default_prompt: "Используй $model-export для задачи «Подготовка STL, 3MF и конфигураций JSON» в Custom Kite Stuf."
