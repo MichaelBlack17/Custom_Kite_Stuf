@@ -1,5 +1,6 @@
 import type { ManifoldToplevel, Manifold, Vec2 } from 'manifold-3d'
 import type { Font } from 'opentype.js'
+import { checkMesh, checkPair } from './diagnostics.ts'
 import { arch } from './arch.ts'
 import {
   validate,
@@ -95,7 +96,10 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
   function take(name: string, material: Part['material'], s: Manifold) {
     const m = s.getMesh()
     if (s.status() !== 'NoError' || !m.triVerts.length || s.volume() <= 0)
-      throw Error('mesh')
+      throw Error('mesh:' + name)
+    for (const [i, other] of inserts.entries()) {
+      checkPair(parts[i].name, other, name, s)
+    }
     if (material !== 'body') inserts.push(s)
     parts.push({
       name,
@@ -293,10 +297,8 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
             .forEach((piece, i) => take(zone + '-' + i, 'ink', piece))
       }
     }
-    for (const insert of inserts) {
-      if (keep(insert.intersect(body)).volume() > 1e-5) throw Error('overlap')
-    }
     take('body', 'body', body)
+    parts.forEach(checkMesh)
     return parts
   } finally {
     while (owned.length) {

@@ -1,3 +1,4 @@
+import { checkMesh } from './diagnostics.ts'
 import { strToU8, zipSync } from 'fflate'
 import { inspect, stl } from '../../prototype/stl.mjs'
 import type { Part } from './model.ts'
@@ -10,8 +11,13 @@ export function exportFiles(
   if (!parts.some((p) => p.name === 'body')) throw Error('mesh')
   const files: Record<string, Uint8Array> = {}
   for (const p of parts) {
+    checkMesh(p)
     const bytes = stl(p)
-    inspect(bytes)
+    try {
+      inspect(bytes)
+    } catch {
+      throw Error('integrity:' + p.name)
+    }
     files[p.name + '.stl'] = bytes
   }
   if (format === 'stl') return zipSync(files)

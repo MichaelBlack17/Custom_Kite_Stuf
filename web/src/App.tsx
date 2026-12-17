@@ -19,6 +19,8 @@ import {
   type Config,
   type Board,
 } from './config'
+import { partLabel } from './diagnostics'
+import type { Mode } from './scene'
 import { Viewer } from './Viewer'
 import { download, exportFiles } from './files'
 import type { Part } from './model'
@@ -139,6 +141,7 @@ export default function App() {
     [surf, theme] = useState(location.hash !== '#engineering'),
     [advanced, mode] = useState(false)
   const [en, lang] = useState(false),
+    [view, show] = useState<Mode>('assembly'),
     [dims, measure] = useState(!surf)
   const [dialog, open] = useState(''),
     [message, say] = useState('')
@@ -155,10 +158,10 @@ export default function App() {
   const [hideCover, setHideCover] = useState(false)
   const visible = useMemo(
     () =>
-      hideCover && c.sensor
+      hideCover && c.sensor && view !== 'bed'
         ? parts.filter((p) => p.name !== 'sensor-cover')
         : parts,
-    [parts, hideCover, c.sensor],
+    [parts, hideCover, c.sensor, view],
   )
   const t = (ru: string, eng: string) => (en ? eng : ru)
   const title = handles[c.handle]
@@ -222,13 +225,27 @@ export default function App() {
       'Сократите текст. Допустимы буквы RU/EN, цифры и .+-_',
       'Shorten the text. Use RU/EN letters, numbers or .+-_',
     ),
+    degenerate: t('Вырожденная грань', 'Degenerate face'),
+    edge: t(
+      'Открытое ребро или неверная ориентация граней',
+      'Open edge or inconsistent faces',
+    ),
+    volume: t('Неположительный объём', 'Non-positive volume'),
+    integrity: t('Нарушена целостность тела STL', 'STL integrity check failed'),
     mesh: t(
       'Ошибка сетки. Измените параметры.',
       'Mesh error. Adjust settings.',
     ),
     photo: t('Не удалось открыть фото', 'Unable to open image'),
   }
-  function explain(code: string) {
+  function explain(code: string): string {
+    const [reason, ...namesOfParts] = code.split(':')
+    if (namesOfParts.length)
+      return (
+        namesOfParts.map((n) => partLabel(n, en)).join(' + ') +
+        ' — ' +
+        explain(reason)
+      )
     if (code === 'overlap')
       return t(
         'Детали пересекаются. Увеличьте длину хвата или просвет.',
@@ -344,8 +361,8 @@ export default function App() {
           (format === 'stl' ? '-STL.zip' : '.3mf'),
         exportFiles(parts, c.colors, format),
       )
-    } catch {
-      say(messages.mesh)
+    } catch (e) {
+      say(explain((e as Error).message))
     }
   }
   async function loadPhoto(f: File) {
@@ -459,20 +476,64 @@ export default function App() {
                   : t('Продольный хват', 'Longitudinal grip')}
             </div>
           </div>
-          <button
-            className={'dims ' + (dims ? 'on' : '')}
-            aria-label={t('Размеры', 'Dimensions')}
-            onClick={() => measure(!dims)}
-          >
-            ↔ <span>{t('Размеры', 'Dimensions')}</span>
-          </button>
-          <Viewer angle={c.angle} parts={visible} colors={c.colors} en={en} />
-          {dims && ready && (
-            <div className="measurements">
-              ↔ {c.spacing} {mm}　↕ {c.gap} {mm}　
-              {c.mount === 'slot' ? '↔' : 'Ø'} {c.bore} {mm}
-            </div>
-          )}
+
+          <div className="views">
+            <button
+              className="dims"
+              aria-pressed={dims && view === 'assembly'}
+              aria-label={t('Размеры', 'Dimensions')}
+              title={t('Размеры', 'Dimensions')}
+              onClick={() => {
+                measure(view !== 'assembly' || !dims)
+                show('assembly')
+              }}
+            >
+              <svg viewBox="0 0 24 24">
+                <path d="M3 5v14M21 5v14M3 12h18M8 8l-5 4 5 4m8-8 5 4-5 4" />
+              </svg>
+              <span>{t('Размеры', 'Dimensions')}</span>
+            </button>
+            {(['spread', 'bed'] as const).map((m) => {
+              const label =
+                m === 'spread'
+                  ? t('Разнести', 'Explode')
+                  : t('На столе', 'Print bed')
+              return (
+                <button
+                  key={m}
+                  className={m}
+                  disabled={m === 'spread' && visible.length < 2 && view !== m}
+                  aria-label={label}
+                  title={label}
+                  aria-pressed={view === m}
+                  onClick={() => show(view === m ? 'assembly' : m)}
+                >
+                  <svg viewBox="0 0 24 24">
+                    <path
+                      d={
+                        m === 'spread'
+                          ? 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5'
+                          : 'M2 16l10 5 10-5-4-2M2 16l4-2M7 6l5-3 5 3v7l-5 3-5-3zM7 6l5 3 5-3M12 9v7'
+                      }
+                    />
+                  </svg>
+                  <span>{label}</span>
+                </button>
+              )
+            })}
+          </div>
+          <Viewer
+            angle={c.angle}
+            parts={visible}
+            colors={c.colors}
+            en={en}
+            mode={view}
+            dims={dims && ready && view === 'assembly'}
+            spacing={c.spacing}
+            gap={c.gap}
+            bore={c.bore}
+            ready={ready}
+          />
           {!ready && (
             <div className="notice" role="status">
               {error ? explain(error) : t('Построение…', 'Building…')}

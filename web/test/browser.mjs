@@ -50,6 +50,46 @@ try {
       )
     await page.waitForTimeout(300)
     await page.screenshot({ path: 'test-output/' + width + '.png' })
+    const snapshot = async (name) => {
+      await page.waitForTimeout(150)
+      await l('.stage').screenshot({
+        path: 'test-output/' + name + '-' + width + '.png',
+      })
+    }
+    await l('.views .dims').click()
+    await snapshot('guides')
+    assert.deepEqual(await l('.guides text').allTextContents(), ['180', '73'])
+    await l('.views .spread').click()
+    await snapshot('spread')
+    assert.match(await l('.measurements').innerText(), /Разнесение/)
+    await l('.views .spread').click()
+    assert.equal(await l('.views .dims').getAttribute('aria-pressed'), 'true')
+    await l('.views .bed').click()
+    await l('.bedOptions select').last().selectOption('side')
+    await snapshot('bed')
+    await l('.bedOptions select').first().selectOption('pad')
+    await snapshot('pad')
+    await l('.cta').click()
+    const previewFile = unzipSync(
+      await save('dialog button.action:last-of-type', 'from-bed.3mf'),
+    )
+    await close()
+    await l('.views .bed').click()
+    await l('.views .dims').click()
+    await l('.cta').click()
+    const originalFile = unzipSync(
+      await save('dialog button.action:last-of-type', 'assembly.3mf'),
+    )
+    assert.deepEqual(previewFile, originalFile)
+    await close()
+    await l('.choice button').nth(3).click()
+    await ready()
+    await l('.views .dims').click()
+    await snapshot('guides-z')
+    assert.deepEqual(await l('.guides text').allTextContents(), ['180', '73'])
+    await l('.views .dims').click()
+    await l('.choice button').first().click()
+    await ready()
     await l('aside .board').click()
     assert.equal(await l('dialog .board img').count(), 2)
     await l('dialog .board').nth(2).click()
@@ -104,7 +144,13 @@ try {
     await l('.cta').click()
     await save('dialog button.action:last-of-type', 'simple.3mf')
     await close()
+    await l('.views .dims').click()
     await gap.fill('32')
+    await ready()
+    await page.waitForFunction(
+      () => document.querySelectorAll('.guides text')[1].textContent === '32',
+    )
+    await l('.views .dims').click()
     await click('Classic · 0°')
     await ready()
     assert.equal(await gap.inputValue(), '73')
