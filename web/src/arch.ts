@@ -62,10 +62,10 @@ function transverse(c: Config, travel: number, top: number) {
   const foot: Section = [15, 10, -15, 10, footDepth, reach, angular ? 3 : 5]
   if (cnc || stealth) {
     const outer = shoulder + (cnc ? 34 : 37)
-    const inner = shoulder + (cnc ? 11 : 14)
+    const inner = shoulder + (cnc ? 11 : 17)
     const bevel = cnc ? 3 : 7
     half.push(
-      [outer - (cnc ? 7 : 29), top, shoulder + 5, bottom, width, 0, corner],
+      [outer - (cnc ? 10 : 24), top, shoulder + 7, bottom, width, 0, corner],
       [
         outer,
         top - (cnc ? 7 : 22),
@@ -79,7 +79,8 @@ function transverse(c: Config, travel: number, top: number) {
     straight(
       half,
       [
-        outer - (stealth ? 7 : 0),
+        // Keep the full CNC strut width under the two rows of cells.
+        outer - (stealth ? 5 : 0),
         bottom - 13,
         inner,
         bottom - 13,
@@ -94,12 +95,12 @@ function transverse(c: Config, travel: number, top: number) {
   } else if (angular) {
     // Paired bevels on both edges of the elbow and a straight main strut.
     half.push(
-      [shoulder + 21, top, shoulder + 6, bottom, width, 0, corner],
-      [shoulder + 35, top - 14, shoulder + 13, bottom - 7, 14, reach * 0.12, 4],
+      [shoulder + 18, top, shoulder + 8, bottom, width, 0, corner],
+      [shoulder + 35, top - 14, shoulder + 17, bottom - 7, 14, reach * 0.12, 4],
       [
         shoulder + 35,
         bottom - 11,
-        shoulder + 13,
+        shoulder + 17,
         bottom - 11,
         13,
         reach * 0.29,
@@ -114,6 +115,9 @@ function transverse(c: Config, travel: number, top: number) {
     const racing = c.style === 'wave'
     // Keep both elbow endpoints tangent while changing the shoulder outline.
     const bulge = hybrid ? 6 : racing ? -5 : 0
+    // Elliptical inside return opens the throat without moving the grip
+    // or the outside rail. Continue its tangent into the upper strut.
+    const throat = hybrid ? 15 : racing ? 12 : 14
     // The offset vanishes at both ends of the arc.
     for (let i = 1; i <= 36; i++) {
       const t = i / 36,
@@ -123,7 +127,7 @@ function transverse(c: Config, travel: number, top: number) {
       half.push([
         shoulder + outer * s + bulge * Math.sin(Math.PI * t) ** 2,
         center + outer * k,
-        shoulder + 9 * s,
+        shoulder + throat * s,
         center + 9 * k,
         width + (13 - width) * t * t,
         reach * 0.27 * t * t,
@@ -136,7 +140,7 @@ function transverse(c: Config, travel: number, top: number) {
     const control = [
       start[0] - tangent * 0.5,
       start[1] - (tangent * Math.sqrt(3)) / 2,
-      start[2] - tangent * 0.5,
+      start[2] - (tangent * throat) / 18,
       start[3] - (tangent * Math.sqrt(3)) / 2,
       13,
       reach * 0.43,
@@ -244,18 +248,26 @@ function simple(c: Config, top: number) {
           ? 3
           : 2.5
   const knee = Math.max(11, c.gap - 15)
+  // Place the breaks on the sampled sections to keep each bevel planar.
+  const facet = (u: number) => {
+    if (c.style === 'cnc') return u <= 0.5 ? 0.38 * u : 0.19 + 1.62 * (u - 0.5)
+    if (u < 0.1875) return u * 0.4
+    if (u < 0.8125) return 0.075 + (u - 0.1875) * 1.12
+    return 0.775 + (u - 0.8125) * 1.2
+  }
   const half: Section[] = [[L + 25, 0, L + 15, 0, w, 0, corner]]
   for (let i = 0; i < 32; i++) {
     const t = i / 32,
       a = (t * Math.PI) / 2
-    const kneeRatio = c.style === 'cnc' ? 0.14 : 0.43
-    const bevel = (v: number) =>
-      v <= 0.5 ? v * 2 * kneeRatio : kneeRatio + (v - 0.5) * 2 * (1 - kneeRatio)
-    const x = angular ? 1 - bevel(t) : Math.cos(a)
-    const h = angular ? bevel(1 - t) : 1 - Math.sin(a)
+    const x = angular ? 1 - facet(t) : Math.cos(a)
+    const h = angular ? facet(1 - t) : 1 - Math.sin(a)
     const sweep =
       Math.sin(Math.PI * t) ** 2 *
-      (c.style === 'wave' ? -3 : c.style === 'hybrid' ? 1.8 : 0)
+      (c.style === 'wave'
+        ? -2.2 * Math.sin(2 * Math.PI * t)
+        : c.style === 'hybrid'
+          ? 2.45
+          : 0)
     const radius =
       c.style === 'hybrid'
         ? corner + (4.1 - corner) * Math.sin(t * Math.PI) ** 2
@@ -288,15 +300,88 @@ function simple(c: Config, top: number) {
   }
 }
 
+// Reach and angular knee offsets in mm. Rise, lean and taper are ratios.
+const standardRails = {
+  classic: {
+    outerReach: 12,
+    innerReach: 9,
+    innerLean: 0.61,
+    outerRise: 0.64,
+    innerRise: 0.64,
+    base: 0.42,
+    wave: 0.42 + 0.06,
+    hybrid: 0.42 + 0.3,
+    cnc: 29,
+    stealth: 41,
+  },
+  sport: {
+    outerReach: 18,
+    innerReach: 19,
+    innerLean: 0,
+    outerRise: 0.68,
+    innerRise: 0.81,
+    base: 0.8,
+    wave: 0.8 - 0.18,
+    hybrid: 1,
+    cnc: 29,
+    stealth: 41,
+  },
+  ergo: {
+    outerReach: 27,
+    innerReach: 12,
+    innerLean: 0.37,
+    outerRise: 0.79,
+    innerRise: 0.81,
+    base: 0.98,
+    wave: 0.98 - 0.18,
+    hybrid: 1,
+    cnc: 29,
+    stealth: 41,
+  },
+}
+const integratedRails = {
+  classic: {
+    ...standardRails.classic,
+    outerReach: 22,
+    innerReach: 14,
+    innerLean: 0.32,
+    outerRise: 0.72,
+    innerRise: 0.75,
+    base: 0.73,
+    wave: 0.79,
+    hybrid: 0.68,
+  },
+  sport: {
+    ...standardRails.sport,
+    outerReach: 23,
+    innerLean: 0.14,
+    base: 0.66,
+    wave: 0.55,
+    hybrid: 0.82,
+    cnc: 34,
+    stealth: 37,
+  },
+  ergo: {
+    ...standardRails.ergo,
+    innerReach: 16,
+    innerLean: 0.22,
+    base: 0.83,
+    wave: 0.72,
+    hybrid: 0.94,
+    cnc: 32,
+    stealth: 38,
+  },
+}
+
 export function arch(c: Config, travel: number, top: number) {
   if (c.handle === 'simple') return simple(c, top)
-  if (c.angle) return transverse(c, travel, top)
+  if (c.handle === 'z') return transverse(c, travel, top)
   const sport = c.handle === 'sport',
     ergo = c.handle === 'ergo'
   const H = c.spacing / 2,
     L = c.length / 2
   // Keep the WOO seat and external mounting envelope unchanged.
-  const classic = c.handle === 'classic' && !c.sensor && !c.externalFeet
+  const integrated = !c.sensor && !c.externalFeet
   const shoulder = L - (sport || ergo ? 10 : 6)
   const bottom = c.gap + (c.fingers ? 3 : 0)
   const outside = c.externalFeet ? H - travel - 10 : H + 14 + travel,
@@ -320,29 +405,24 @@ export function arch(c: Config, travel: number, top: number) {
           : sport
             ? 5.4
             : 4.5
-  // The left and right rails of the bend share the same parameter, but
-  // their tangents are independent to keep the throat open at the elbow.
-  const taper = classic
-    ? { base: 0.73, wave: 0.79, hybrid: 0.68, cnc: 0, stealth: 0 }[c.style]
-    : Math.min(
-        1,
-        (ergo ? 0.98 : sport ? 0.8 : 0.42) +
-          (c.style === 'wave'
-            ? sport || ergo
-              ? -0.18
-              : 0.06
-            : c.style === 'hybrid'
-              ? 0.3
-              : 0),
-      )
-  const outerReach = classic ? 22 : sport ? 18 : ergo ? 27 : 12
-  const innerReach = classic ? 14 : sport ? 19 : ergo ? 12 : 9
-  const innerLean = classic ? 0.32 : sport ? 0 : ergo ? 0.37 : 0.61
-  const outerRise = classic ? 0.72 : sport ? 0.68 : ergo ? 0.79 : 0.64
-  const innerRise = classic ? 0.75 : sport || ergo ? 0.81 : 0.64
+  // Outer and inner tangents share a parameter, not a radius. The cartridge
+  // and external feet use the original rails to preserve their envelopes.
+  const profile = integrated
+    ? integratedRails[c.handle]
+    : standardRails[c.handle]
+  const { outerReach, innerReach, innerLean, outerRise, innerRise } = profile
+  const taper =
+    c.style === 'wave'
+      ? profile.wave
+      : c.style === 'hybrid'
+        ? profile.hybrid
+        : profile.base
   if (cnc || stealth) {
     const bevel = cnc ? 3 : Math.min(width - 2, 7)
-    const knee = Math.min(outside, shoulder + (cnc ? 29 : 41))
+    const knee = Math.min(
+      outside,
+      shoulder + (cnc ? profile.cnc : profile.stealth),
+    )
     const innerKnee = Math.min(inside, shoulder + (cnc ? 9 : 12))
     straight(
       half,
@@ -388,7 +468,8 @@ export function arch(c: Config, travel: number, top: number) {
             : gripCorner
       const sweep =
         c.style === 'wave'
-          ? (classic ? -2.4 : -4) * Math.sin(Math.PI * t) ** 2
+          ? (integrated && !sport && !ergo ? -2.4 : -4) *
+            Math.sin(Math.PI * t) ** 2
           : 0
       half.push([
         // On widely spaced outboard feet the outer rail must clear both
@@ -411,7 +492,9 @@ export function arch(c: Config, travel: number, top: number) {
             t,
           ),
         bez(11, bottom * innerRise, bottom, bottom, t),
-        ergo && !c.sensor ? 15 - 3 * Math.sin(Math.PI * t) + t : width,
+        ergo && !c.sensor
+          ? 15 + t * t * (3 - 2 * t) - 2.5 * Math.sin(Math.PI * t) ** 2
+          : width,
         0,
         radius,
         Math.min(1, t * 1.65),
@@ -476,7 +559,7 @@ export function arch(c: Config, travel: number, top: number) {
       shoulder,
       // Slot travel brings the counterbore under the Wave recess.
       // Keep 2 mm between the 7.5 mm channel and the recessed side.
-      classic && travel ? width - 7.5 - 2 : 2.5,
+      integrated && !ergo && travel ? width - 7.5 - 2 : 2.5,
     ),
     window,
   }

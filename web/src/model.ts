@@ -1,5 +1,6 @@
 import {
   sportCells,
+  sportVents,
   crown,
   span,
   windows,
@@ -168,6 +169,7 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
         if (c.style === 'cnc') paths.push(...sportCells([x, h], [end, k]))
         else if (!c.sensor && c.style === 'hybrid')
           paths.push(...lobes([x, h], [end, k]))
+        else if (!c.sensor) paths.push(...sportVents([x, h], [end, k], c.style))
         else
           for (const s of [-1, 1]) {
             cutters.push(opening(grip, [s * x, h], [s * end, k], 3.8))

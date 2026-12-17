@@ -51,10 +51,13 @@ export function windows(c: Config, top: number): Vec2[][] {
   if (!c.slots || c.sensor) return []
   const simple = c.handle === 'simple'
   const n = {
-    base: c.handle === 'classic' ? 4 : 2,
-    stealth: 2,
-    cnc: 6,
-    wave: 4,
+    base:
+      c.handle === 'classic' || simple || (c.angle && c.zProfile === 'angular')
+        ? 4
+        : 3,
+    stealth: c.handle === 'classic' ? 2 : 4,
+    cnc: simple ? 8 : 6,
+    wave: simple || c.angle ? 6 : 4,
     hybrid: 6,
   }[c.style]
   const reach = span(c) - (c.handle === 'ergo' ? 4 : 2)
@@ -71,7 +74,55 @@ export function windows(c: Config, top: number): Vec2[][] {
     const h = radius,
       w = half
     let shape: Vec2[]
-    if (c.style === 'stealth') {
+    if (c.angle && c.style === 'wave') {
+      // An oblique oval keeps the rim continuous even on a short cross-grip.
+      const tilt = Math.abs(mid) < pitch ? 1 : -1
+      shape = Array.from({ length: 48 }, (_, j) => {
+        const a = (j * Math.PI) / 24
+        return [
+          w * Math.cos(a),
+          h * (0.94 * Math.sin(a) + tilt * 0.34 * Math.cos(a)),
+        ] as Vec2
+      })
+    } else if (c.angle && c.zProfile === 'angular' && c.style === 'base') {
+      const d = Math.min(w * 0.45, h * 0.8)
+      shape = rounded(
+        [
+          [-w, -h + d],
+          [-w + d, -h],
+          [w - d, -h],
+          [w, 0],
+          [w - d, h],
+          [-w + d, h],
+          [-w, h - d],
+        ],
+        0.65,
+      )
+    } else if (c.handle === 'ergo' && c.style === 'base') {
+      // Lenticular vents follow the changing width of the palm rest.
+      shape = Array.from({ length: 48 }, (_, j) => {
+        const a = (j * Math.PI) / 24
+        return [
+          w * Math.cos(a),
+          h * Math.sin(a) * (1 - (sign ? 0.2 : 0) * Math.cos(a)),
+        ] as Vec2
+      })
+    } else if (
+      (c.handle === 'sport' || c.angle) &&
+      c.style === 'base' &&
+      sign
+    ) {
+      // The centre capsule stays symmetric, the outer openings flow into the posts.
+      shape = rounded(
+        [
+          [-w, -h],
+          [w, -h * 0.68],
+          [w, h * 0.68],
+          [-w, h],
+        ],
+        h * 1.1,
+      )
+    } else if (c.style === 'stealth') {
       const d = Math.min(w * 0.52, 2 * h)
       shape = rounded(
         [
@@ -83,12 +134,15 @@ export function windows(c: Config, top: number): Vec2[][] {
         h * 0.52,
       )
     } else if (c.style === 'cnc') {
-      shape = rounded(hexagon(w * 0.96, h, 0.25), 0.32)
+      shape = rounded(
+        hexagon(w * 0.96, h, simple ? 0.65 : c.angle ? 0.38 : 0.25),
+        0.32,
+      )
     } else if (c.style === 'hybrid') {
       // In a mirrored pair the slant alternates to form a truss.
       // Limit rib inclination on long, low grips. Horizontal pitch alone
       // overestimates the web thickness measured normal to the diagonal.
-      const d = Math.min(w * 0.57, h * 1.05)
+      const d = Math.min(w * 0.57, h * (simple ? 1.36 : c.angle ? 0.83 : 1.05))
       const left =
         Math.abs(mid) < pitch ? 0 : Math.abs(mid) < 2 * pitch ? d : -d
       const right =
@@ -116,17 +170,14 @@ export function windows(c: Config, top: number): Vec2[][] {
     if (sign < 0) shape.reverse()
     return shape.map(([u, v]): Vec2 => {
       const x = mid + (sign || 1) * u
-      const wave =
-        c.style === 'wave'
-          ? Math.cos((Math.PI * u) / w) * (Math.abs(mid) < pitch ? 1 : -1)
-          : 0
+      const ripple = c.style === 'wave' && !c.angle
+      const wave = ripple
+        ? Math.cos((Math.PI * u) / w) * (Math.abs(mid) < pitch ? 1 : -1)
+        : 0
       const lift = crown(c, x) * 0.58
       return [
         x,
-        z +
-          lift +
-          v * (c.style === 'wave' ? 0.9 - (0.16 * u) / w : 1) +
-          h * 0.32 * wave,
+        z + lift + v * (ripple ? 0.9 - (0.16 * u) / w : 1) + h * 0.32 * wave,
       ]
     })
   })
@@ -150,14 +201,7 @@ export function shoulders(
   travel: number,
   slot?: readonly [readonly [number, number], readonly [number, number]],
 ): Vec2[][] {
-  if (
-    !c.slots ||
-    c.angle ||
-    c.sensor ||
-    c.handle === 'simple' ||
-    (c.style === 'base' && c.handle !== 'classic')
-  )
-    return []
+  if (!c.slots || c.angle || c.sensor || c.handle === 'simple') return []
   const cnc = c.style === 'cnc',
     angular = cnc || c.style === 'stealth'
   const stop = legs.findIndex((s) => s[0] === s[2])
@@ -211,7 +255,7 @@ export function shoulders(
   const bend = Math.min(angular ? 0.12 : 0.18, separation(m, a, b) / length)
   const nx = (b[1] - a[1]) / length,
     ny = (a[0] - b[0]) / length
-  if (c.handle === 'classic' && angular) {
+  if (angular) {
     // Map the facets along the chord. Keep the taper pointing into the grip.
     const half = length / 2
     const outlines: Vec2[][] = []
@@ -255,33 +299,6 @@ export function shoulders(
       ]
     })
   }
-  if (cnc) {
-    // Align the facets with the shoulder chord instead of sweeping round ends.
-    const tip = length / 2 + radius * 0.8
-    const flat = length / 2 - radius * 0.4
-    const path = rounded(
-      [
-        [-tip, 0],
-        [-flat, -radius],
-        [flat, -radius],
-        [tip, 0],
-        [flat, radius],
-        [-flat, radius],
-      ],
-      0.35,
-    )
-    const right = path.map(([x, y]): Vec2 => [
-      (a[0] + b[0]) / 2 - ny * x - nx * y,
-      (a[1] + b[1]) / 2 + nx * x - ny * y,
-    ])
-    return [
-      right,
-      right
-        .slice()
-        .reverse()
-        .map(([x, y]): Vec2 => [-x, y]),
-    ]
-  }
   const curve: Vec2[] = []
   for (let i = 0; i <= 24; i++) {
     const t = i / 24,
@@ -293,7 +310,7 @@ export function shoulders(
     if (!clear(p)) return []
     curve.push(p)
   }
-  if (c.handle === 'classic' && c.style === 'hybrid' && length >= 24) {
+  if (c.style === 'hybrid' && length >= 24) {
     // Carry the diagonal truss around the bend using the local curve normal.
     const paths: Vec2[][] = []
     for (const dir of [-1, 1]) {
@@ -359,6 +376,68 @@ export function shoulders(
       .reverse()
       .map(([x, y]): Vec2 => [-x, y]),
   ]
+}
+
+// Work in the completed post's local frame. Stay within the old capsule
+// (3.8 mm radius), including on sloping outboard mounts.
+export function sportVents(a: Vec2, b: Vec2, style: Config['style']): Vec2[][] {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const dx = (b[0] - a[0]) / length,
+    dz = (b[1] - a[1]) / length
+  const half = length / 2
+  const contours: Vec2[][] = []
+  if (style === 'stealth') {
+    // Two swept vents separated by a parallel diagonal rib.
+    for (const dir of [-1, 1]) {
+      const cell = rounded(
+        [
+          [-1.4, -3.35],
+          [half - 3.7, -3.35],
+          [half - 0.8, 3.35],
+          [1.5, 3.35],
+        ],
+        0.85,
+      )
+      contours.push(
+        cell.map(([u, v]): Vec2 => [half + dir * (u - half), dir * v]),
+      )
+    }
+  } else {
+    const path = rounded(
+      [
+        [-3, -3.75],
+        [length + 3, -3.75],
+        [length + 3, 3.75],
+        [-3, 3.75],
+      ],
+      4.1,
+    )
+    contours.push(
+      path.map(([u, v]): Vec2 => {
+        const t = (u + 3) / (length + 6)
+        const phase = 2 * Math.PI * t
+        if (style === 'wave')
+          return [
+            u,
+            v * (0.78 + 0.12 * Math.cos(2 * phase)) + 0.95 * Math.sin(phase),
+          ]
+        return [u, v * (1 - 0.32 * t)]
+      }),
+    )
+  }
+  return contours.flatMap((contour) => {
+    const right = contour.map(([u, v]): Vec2 => [
+      a[0] + u * dx - v * dz,
+      a[1] + u * dz + v * dx,
+    ])
+    return [
+      right,
+      right
+        .slice()
+        .reverse()
+        .map(([x, y]): Vec2 => [-x, y]),
+    ]
+  })
 }
 
 // Split the Sport leg along the existing slot axis. The two lobes share

@@ -662,10 +662,10 @@ test('slot patterns leave independent passages through the exported body', () =>
   const styles = ['base', 'stealth', 'cnc', 'wave', 'hybrid']
   const counts = {
     classic: [6, 4, 10, 6, 10],
-    sport: [4, 6, 20, 8, 12],
-    ergo: [2, 4, 8, 6, 8],
-    z: [2, 2, 6, 4, 6],
-    simple: [2, 2, 6, 4, 6],
+    sport: [7, 10, 22, 8, 14],
+    ergo: [5, 6, 10, 6, 10],
+    z: [3, 4, 6, 6, 6],
+    simple: [4, 4, 8, 6, 6],
   }
   for (const [handle, expected] of Object.entries(counts))
     for (const [i, style] of styles.entries()) {
@@ -730,6 +730,41 @@ test('integrated seats have no sub-millimetre wall samples after machining', () 
           [handle, style, mount, JSON.stringify(minimum)].join(' '),
         )
       }
+})
+
+test('Z / both base profiles leave symmetric space at 70 mm', () => {
+  for (const zProfile of ['smooth', 'angular']) {
+    const config = { ...initial, handle: 'z', angle: 90, zProfile }
+    const body = generate(w, config, fonts).at(-1)
+    const { vertices: v, triangles: t } = body
+    // Intersect each edge with the horizontal plane. The cross-grip runs along Y.
+    let low = -Infinity,
+      high = Infinity
+    for (let i = 0; i < t.length; i++) {
+      const a = t[i] * 3,
+        b = t[i % 3 === 2 ? i - 2 : i + 1] * 3
+      const u = (70 - v[a + 2]) / (v[b + 2] - v[a + 2])
+      if (!(u >= 0 && u <= 1)) continue
+      const y = v[a + 1] + u * (v[b + 1] - v[a + 1])
+      if (y > 0) high = Math.min(high, y)
+      else low = Math.max(low, y)
+    }
+    assert.ok(Math.abs(high + low) < 0.001)
+    assert.ok(high - low >= (zProfile === 'angular' ? 123 : 118))
+    const [frame] = generate(
+      w,
+      {
+        ...config,
+        hybrid: false,
+        labels: { top: { text: '', mode: 'engrave' } },
+      },
+      [],
+    )
+    assert.equal(
+      inspect(stl(frame)).genus,
+      2 + (zProfile === 'angular' ? 4 : 3),
+    )
+  }
 })
 
 test('low CNC transverse grip keeps material under the honeycomb', () => {

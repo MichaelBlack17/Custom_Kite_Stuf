@@ -61,7 +61,7 @@ try {
               ? 162
               : handle === 'z'
                 ? style === 'stealth'
-                  ? 165.78 // bevel trims the two outermost Z shoulders
+                  ? 165.84 // bevel trims the two outermost Z shoulders
                   : style === 'cnc'
                     ? 160
                     : style === 'hybrid'
