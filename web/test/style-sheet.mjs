@@ -31,7 +31,7 @@ try {
     viewport: { width: 1512, height: 976 },
     deviceScaleFactor: publish ? 1.5 : 1,
   })
-  const labels = ['Base', 'Stealth', 'CNC', 'Sport', 'Hybrid']
+  const labels = ['Base', 'Stealth', 'CNC', 'Wave', 'Hybrid']
   await page.setContent(
     `<style>body{margin:0;padding:16px;background:#0d1b29;display:grid;grid-template-columns:100px repeat(5,1fr);grid-template-rows:50px repeat(5,175px);gap:3px;color:#eff8ff;text-align:center;font:600 19px Segoe UI}b{align-self:center}b:first-child{color:#5ce2d2}img{background:#192d3d;width:100%;height:100%;object-fit:contain}</style><b>CKS</b>` +
       labels.map((s) => '<b>' + s + '</b>').join(''),
@@ -51,7 +51,7 @@ try {
         style,
         handle,
         angle: handle === 'z' ? 90 : 0,
-        slots: false,
+        slots: true,
         hybrid: false,
         labels: { ...initial.labels, top: { text: '', mode: 'engrave' } },
       }
@@ -71,6 +71,7 @@ try {
           return thumb.toDataURL().split(',')[1]
         },
         {
+          transverse: c.angle === 90,
           vertices: Array.from(p.vertices),
           triangles: Array.from(p.triangles),
         },

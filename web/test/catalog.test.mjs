@@ -114,10 +114,16 @@ test('shape styles migrate, round-trip and reject invalid values', () => {
   delete legacy.style
   assert.deepEqual(parseConfig(JSON.stringify(legacy)), {
     ...legacy,
-    version: 5,
+    version: 6,
     style: 'base',
   })
-  for (const style of ['stealth', 'sport', 'cnc', 'hybrid']) {
+  const old = { ...initial, version: 5, handle: 'sport', style: 'sport' }
+  assert.deepEqual(parseConfig(JSON.stringify(old)), {
+    ...initial,
+    handle: 'sport',
+    style: 'wave',
+  })
+  for (const style of ['stealth', 'wave', 'cnc', 'hybrid']) {
     const c = { ...initial, style, handle: 'sport', hybrid: false }
     assert.deepEqual(parseConfig(JSON.stringify(c)), c)
     for (const id of ['classic', 'sport', 'ergo', 'z'])

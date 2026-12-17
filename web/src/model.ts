@@ -1,3 +1,4 @@
+import { crown, span, windows, shoulders, lobes } from './windows.ts'
 import { pockets } from './pockets.ts'
 import { bevelTool } from './bevel.ts'
 import type { ManifoldToplevel, Manifold, Vec2 } from 'manifold-3d'
@@ -140,15 +141,32 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
       seat?: number,
     ) => keep(new M(new w.Mesh(bevelTool(solid, a, b, r, seat))))
     if (c.slots) {
+      const paths = [
+        ...windows(c, top),
+        ...shoulders(c, profile.legs, travel, profile.window),
+      ]
+      const cutters: Manifold[] = []
       if (profile.window) {
         const [[x, h], [end, k]] = profile.window
-        for (const s of [-1, 1]) {
-          grip = sub(grip, opening(grip, [s * x, h], [s * end, k], 3.8))
-        }
-      } else if (!c.sensor) {
-        const radius = simple ? 1.15 : 2.7
-        grip = sub(grip, opening(grip, [-22, z], [22, z], radius))
+        if (!c.sensor && c.style === 'hybrid')
+          paths.push(...lobes([x, h], [end, k]))
+        else
+          for (const s of [-1, 1]) {
+            cutters.push(opening(grip, [s * x, h], [s * end, k], 3.8))
+          }
       }
+      for (const contour of paths) {
+        const tool = bevelTool(
+          grip,
+          contour[0],
+          contour[0],
+          simple ? 1 : 2,
+          undefined,
+          { contour, triangulate: w.triangulate },
+        )
+        cutters.push(keep(new M(new w.Mesh(tool))))
+      }
+      if (cutters.length) grip = sub(grip, add(...cutters))
     }
 
     if (c.hybrid) {
@@ -166,7 +184,10 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
             60,
             z - r - c.gap + 5 + (c.sensor ? 6 : simple ? 3 : 9) + d,
           )
-        const wrap = box(-extent, -25, 0, 2 * extent, 50, top - 5 + d)
+        // With perforations keep the entire rim in the frame. The TPU still
+        // wraps both sides, but its edge stops below the lowest window.
+        const returnHeight = c.slots ? z - r + 9 : top - 5
+        const wrap = box(-extent, -25, 0, 2 * extent, 50, returnHeight + d)
         return sub(wrap, box(-80, -10 + d, z - r + 7 + d, 160, 20 - 2 * d, 60))
       }
       const pad = keep(grip.intersect(mask(0)))
@@ -294,6 +315,39 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
       )
       function stamp(delta: number, start: number, depth: number) {
         const profile = delta ? keep(face.offset(delta, 'Round', 2, 16)) : face
+        if (upper && crown(c, 0) > 0) {
+          // Clip the lettering against a strip sampled on the same roof as
+          // the loft. This keeps both inlay depth and relief constant in Z.
+          const n = simple ? 96 : 72
+          const rail: Vec2[] = Array.from({ length: 2 * n + 1 }, (_, i) => {
+            const x = (span(c) * (i - n)) / n
+            return [x, top + start + crown(c, x)]
+          })
+          const strip = keep(
+            w.CrossSection.evenOdd([
+              [
+                ...rail,
+                ...rail
+                  .slice()
+                  .reverse()
+                  .map(([x, y]): Vec2 => [x, y + depth]),
+              ],
+            ]),
+          )
+          const band = keep(
+            keep(keep(strip.extrude(40)).rotate([90, 0, 0])).translate([
+              0, 20, 0,
+            ]),
+          )
+          const letters = keep(
+            keep(profile.extrude(depth + crown(c, 0) + 2)).translate([
+              0,
+              0,
+              top + start - 1,
+            ]),
+          )
+          return spin(keep(letters.intersect(band)))
+        }
         const solid = keep(profile.extrude(depth))
         if (upper) return spin(keep(solid.translate([0, 0, top + start])))
         // Side marks stay below the recessed bolt channel.
@@ -331,12 +385,12 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
     // Collapse near-collinear slivers along the cut contours before float32 export.
     body = keep(body.simplify(0.0002))
     take('body', 'body', body)
-    if (c.handle === 'sport' || c.handle === 'classic') {
-      // Restore the two printing planes after simplification. Leave raised
-      // lettering and any geometry outside float32 rounding distance intact.
+    if (simple || c.handle === 'sport' || c.handle === 'classic') {
+      // Restore the two printing planes within the simplify tolerance. Leave raised
+      // lettering and any geometry outside the 0.0002 mm tolerance intact.
       const v = parts[parts.length - 1].vertices
       for (let i = 1; i < v.length; i += 3)
-        if (Math.abs(Math.abs(v[i]) - halfWidth) < 0.000005)
+        if (Math.abs(Math.abs(v[i]) - halfWidth) < 0.0002)
           v[i] = Math.sign(v[i]) * halfWidth
     }
     parts.forEach(checkMesh)

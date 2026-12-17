@@ -201,9 +201,9 @@ export function simpleSettings(c: Config) {
   const { gap, diameter, length, externalFeet, slots, hybrid } = c
   return { gap, diameter, length, externalFeet, slots, hybrid }
 }
-export const styles = ['stealth', 'sport', 'cnc', 'hybrid'] as const
+export const styles = ['stealth', 'wave', 'cnc', 'hybrid'] as const
 export type Config = {
-  version: 5
+  version: 6
   style: 'base' | (typeof styles)[number]
   zProfile: 'smooth' | 'angular'
   sensor: boolean
@@ -226,7 +226,7 @@ export type Config = {
   labels: Record<(typeof zones)[number], Label>
 }
 export const initial: Config = {
-  version: 5,
+  version: 6,
   style: 'base',
   zProfile: 'smooth',
   sensor: false,
@@ -267,7 +267,7 @@ export function selectBoard(id: string): Partial<Config> {
 export function validate(c: Config) {
   if (
     !c ||
-    c.version !== 5 ||
+    c.version !== 6 ||
     (c.style !== 'base' && !styles.includes(c.style)) ||
     !['smooth', 'angular'].includes(c.zProfile) ||
     typeof c.sensor !== 'boolean' ||
@@ -340,6 +340,10 @@ export function parseConfig(raw: string): Config {
   if (c?.version === 4) {
     c.version = 5
     c.style = 'base'
+  }
+  if (c?.version === 5) {
+    c.version = 6
+    if (c.style === 'sport') c.style = 'wave'
   }
   const error = validate(c)
   if (error) throw Error(error)

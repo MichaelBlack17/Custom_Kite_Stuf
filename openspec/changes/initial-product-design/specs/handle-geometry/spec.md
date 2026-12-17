@@ -40,7 +40,7 @@
 - **THEN** экспорт заблокирован с описанием конфликта
 
 ### Requirement: Формы и комплектация
-Конфигуратор SHALL поддерживать Classic, Sport, Ergo, Simple и Z-Handle, базовое оформление и стили Stealth, Sport, CNC и Hybrid.
+Конфигуратор SHALL поддерживать Classic, Sport, Ergo, Simple и Z-Handle, базовое оформление и стили Stealth, Wave, CNC и Hybrid.
 
 #### Scenario: Выбор формы
 - **WHEN** пользователь выбирает Simple или Z-Handle

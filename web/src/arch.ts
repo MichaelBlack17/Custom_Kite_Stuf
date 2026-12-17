@@ -1,3 +1,4 @@
+import { crown } from './windows.ts'
 import { simpleLength, type Config } from './config.ts'
 
 // Sections run from the left foot to the right foot in the XZ plane.
@@ -56,7 +57,7 @@ function transverse(c: Config, travel: number, top: number) {
     const x = (shoulder * i) / 72
     const wave =
       c.fingers && x < 31.5 ? 1.5 * (1 + Math.cos((2 * Math.PI * x) / 21)) : 0
-    half.push([x, top, x, bottom - wave, width, 0, corner])
+    half.push([x, top + crown(c, x), x, bottom - wave, width, 0, corner])
   }
   const foot: Section = [15, 10, -15, 10, footDepth, reach, angular ? 3 : 5]
   if (cnc || stealth) {
@@ -110,7 +111,7 @@ function transverse(c: Config, travel: number, top: number) {
     const center = bottom - 9
     const outer = top - center
     const hybrid = c.style === 'hybrid'
-    const racing = c.style === 'sport'
+    const racing = c.style === 'wave'
     // Keep both elbow endpoints tangent while changing the shoulder outline.
     const bulge = hybrid ? 6 : racing ? -5 : 0
     // The offset vanishes at both ends of the arc.
@@ -156,7 +157,7 @@ function transverse(c: Config, travel: number, top: number) {
         section[0] += 5 * Math.sin(Math.PI * t) ** 2
         section[6] = section[6]! - 3 * Math.sin(Math.PI * t) ** 2
       }
-      if (c.style === 'sport') {
+      if (c.style === 'wave') {
         // End the sweep before the strut enters the screw channel.
         const sweep = t < 0.5 ? 2.5 * Math.sin(2 * Math.PI * t) ** 2 : 0
         section[0] -= sweep
@@ -254,7 +255,7 @@ function simple(c: Config, top: number) {
     const h = angular ? bevel(1 - t) : 1 - Math.sin(a)
     const sweep =
       Math.sin(Math.PI * t) ** 2 *
-      (c.style === 'sport' ? -3 : c.style === 'hybrid' ? 1.8 : 0)
+      (c.style === 'wave' ? -3 : c.style === 'hybrid' ? 1.8 : 0)
     const radius =
       c.style === 'hybrid'
         ? corner + (4.1 - corner) * Math.sin(t * Math.PI) ** 2
@@ -273,7 +274,7 @@ function simple(c: Config, top: number) {
   for (let i = 0; i <= 96; i++) {
     const x = L * (1 - i / 96)
     const relief = c.fingers ? 2 * (1 - Math.cos((6 * Math.PI * i) / 96)) : 0
-    half.push([x, top, x, c.gap + relief, w, 0, corner])
+    half.push([x, top + crown(c, x), x, c.gap + relief, w, 0, corner])
   }
   return {
     window: undefined,
@@ -282,7 +283,7 @@ function simple(c: Config, top: number) {
       half,
       angular || c.style === 'hybrid' ? 1 : 6,
       corner,
-      c.style === 'sport',
+      c.style === 'wave',
     ),
   }
 }
@@ -360,15 +361,21 @@ export function arch(c: Config, travel: number, top: number) {
       const taper = Math.min(
         1,
         (ergo ? 0.98 : sport ? 0.8 : 0.42) +
-          (c.style === 'sport' ? -0.18 : c.style === 'hybrid' ? 0.3 : 0),
+          (c.style === 'wave'
+            ? sport || ergo
+              ? -0.18
+              : 0.06
+            : c.style === 'hybrid'
+              ? 0.3
+              : 0),
       )
       const radius =
         c.style === 'hybrid'
           ? gripCorner + (7 - gripCorner) * Math.sin(Math.PI * t) ** 2
-          : c.style === 'sport'
+          : c.style === 'wave'
             ? gripCorner + (5 - gripCorner) * Math.sin(Math.PI * t)
             : gripCorner
-      const sweep = c.style === 'sport' ? -4 * Math.sin(Math.PI * t) ** 2 : 0
+      const sweep = c.style === 'wave' ? -4 * Math.sin(Math.PI * t) ** 2 : 0
       half.push([
         // On widely spaced outboard feet the outer rail must clear both
         // ends and the middle of the straight lightening slot.
@@ -404,7 +411,7 @@ export function arch(c: Config, travel: number, top: number) {
       c.fingers && x < 31.5 ? 1.5 * (1 + Math.cos((2 * Math.PI * x) / 21)) : 0
     half.push([
       x,
-      top,
+      top + crown(c, x),
       x,
       bottom - wave,
       ergo && !c.sensor
@@ -450,7 +457,7 @@ export function arch(c: Config, travel: number, top: number) {
       half,
       cnc || stealth || c.style === 'hybrid' ? 1 : 6,
       gripCorner,
-      c.style === 'sport',
+      c.style === 'wave',
       face,
       shoulder,
     ),

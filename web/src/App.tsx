@@ -21,6 +21,8 @@ import {
   type Config,
   type Board,
 } from './config'
+import { crown } from './windows'
+import { WallCheck } from './WallCheck'
 import { partLabel } from './diagnostics'
 import type { Mode } from './scene'
 import { Viewer } from './Viewer'
@@ -171,27 +173,46 @@ export default function App() {
   const title = handles[c.handle]
   const styleNames = {
     stealth: 'Stealth',
-    sport: 'Sport',
+    wave: 'Wave',
     cnc: 'CNC',
     hybrid: 'Hybrid',
   }
+  const rise = crown(c, 0)
+  const perforated = c.slots && !c.sensor
   const styleInfo = {
-    stealth: t(
-      'Длинные скосы плеч и широкие фаски',
-      'Long shoulder cuts and wide bevels',
-    ),
-    sport: t(
-      'Приталенные стойки с плавными выемками',
-      'Swept arms with flowing grooves',
-    ),
-    cnc: t(
-      'Короткие скосы и прямые карманы',
-      'Short chamfers and machined pockets',
-    ),
-    hybrid: t(
-      'Округлый свод и гранёные стойки',
-      'Rounded arch and faceted struts',
-    ),
+    stealth: perforated
+      ? t(
+          'Длинные скосы, широкие фаски и клиновидные окна',
+          'Long shoulder cuts, wide bevels and swept windows',
+        )
+      : t(
+          'Длинные скосы и широкие фаски',
+          'Long shoulder cuts and wide bevels',
+        ),
+    wave: perforated
+      ? t(
+          'Изогнутый хват и волнообразные окна',
+          'Arched grip and flowing windows',
+        )
+      : t(
+          'Приталенные стойки и плавный рельеф',
+          'Swept arms and flowing contours',
+        ),
+    cnc: perforated
+      ? t(
+          'Прямые карманы и восьмигранные окна',
+          'Machined pockets and octagonal windows',
+        )
+      : t(
+          'Короткие скосы и прямые карманы',
+          'Short chamfers and machined pockets',
+        ),
+    hybrid: perforated
+      ? t('Пологий свод и диагональные перемычки', 'Low arch and diagonal ribs')
+      : t(
+          'Скруглённые плечи и гранёные стойки',
+          'Rounded shoulders and faceted struts',
+        ),
   }
   const fileTitle =
     c.style !== 'base'
@@ -238,6 +259,10 @@ export default function App() {
       'Open edge or inconsistent faces',
     ),
     volume: t('Неположительный объём', 'Non-positive volume'),
+    vertex: t(
+      'Несколько участков сетки соединены только вершиной',
+      'Multiple face fans at a vertex',
+    ),
     selfIntersection: t(
       'Самопересечение поверхности. Измените размеры или оформление.',
       'Self-intersecting surface. Adjust dimensions or styling.',
@@ -759,7 +784,17 @@ export default function App() {
                     </button>
                   ))}
                 </div>
-                {c.style !== 'base' && <small>{styleInfo[c.style]}</small>}
+                {c.style !== 'base' && (
+                  <small>
+                    {styleInfo[c.style]}
+                    {rise > 0 && (
+                      <>
+                        {' '}
+                        · {t('Подъём', 'Rise')} +{Number(rise.toFixed(3))} {mm}
+                      </>
+                    )}
+                  </small>
+                )}
               </div>
               {c.angle === 90 && c.style === 'base' && (
                 <div className="z-profile">
@@ -840,7 +875,7 @@ export default function App() {
               )}
               {toggle('fingers', t('Разделители пальцев', 'Finger rests'))}
               {(!c.sensor || c.handle === 'sport') &&
-                toggle('slots', t('Облегчающие прорези', 'Lightening slot'))}
+                toggle('slots', t('Облегчающие прорези', 'Lightening slots'))}
               {toggle('hybrid', t('Мягкая накладка TPU', 'TPU grip pad'))}
               {toggle(
                 'sensor',
@@ -939,6 +974,7 @@ export default function App() {
                 change={(i) => mark({ mode: modes[i] })}
               />
             </details>
+            <WallCheck parts={ready ? parts : null} en={en} />
           </div>
           <footer>
             <button

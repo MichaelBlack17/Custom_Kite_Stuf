@@ -354,7 +354,7 @@ for (const handle of ['classic', 'sport', 'ergo', 'z', 'simple']) {
       const volumes = new Set(),
         profiles = new Map()
       const simple = handle === 'simple'
-      for (const style of ['base', 'stealth', 'sport', 'cnc', 'hybrid']) {
+      for (const style of ['base', 'stealth', 'wave', 'cnc', 'hybrid']) {
         const c = {
           ...initial,
           ...(simple ? simpleDefaults : {}),
@@ -427,7 +427,7 @@ test('Simple / dimensions and counterbores of the reference body', () => {
     )
 })
 test('Simple / styles, changing board spacing, slots, WOO and TPU', () => {
-  for (const style of ['base', 'stealth', 'cnc', 'sport', 'hybrid'])
+  for (const style of ['base', 'stealth', 'cnc', 'wave', 'hybrid'])
     for (const sensor of [false, true]) {
       const c = {
         ...initial,
@@ -523,7 +523,7 @@ test('exposed round counterbores have a bevel above an unchanged screw seat', ()
 for (const [handle, style] of [
   ['classic', 'cnc'],
   ['z', 'cnc'],
-  ['z', 'sport'],
+  ['z', 'wave'],
 ])
   test(
     handle +
@@ -575,7 +575,7 @@ for (const [handle, style] of [
               y + face * w,
               (z + v) / 2,
             ]
-            const t = style === 'sport' ? 0.32 : 0.25
+            const t = style === 'wave' ? 0.32 : 0.25
             const a = center(at(t)),
               b = center(at(1 - t))
             const [x, z, r, h] = at(0.5)
@@ -599,7 +599,7 @@ for (const [handle, style] of [
                 )
               }
               assert.ok(depth(0) > 1.3, 'floor')
-              const radius = style === 'sport' ? 3.2 : c.angle ? 3.6 : 4
+              const radius = style === 'wave' ? 3.2 : c.angle ? 3.6 : 4
               for (const sign of [-1, 1]) {
                 assert.ok(depth(sign * (radius - 0.3)) > 0.3, 'inside rim')
                 assert.ok(
@@ -620,7 +620,7 @@ test('Sport / a short grip on wide external mounts leaves both windows open', ()
   const c = {
     ...initial,
     handle: 'sport',
-    style: 'sport',
+    style: 'wave',
     externalFeet: true,
     spacing: 220,
     gap: 110,
@@ -632,7 +632,62 @@ test('Sport / a short grip on wide external mounts leaves both windows open', ()
   for (const mount of ['round', 'slot']) {
     const parts = generate(w, { ...c, mount }, fonts)
     const body = inspect(stl(parts.at(-1)))
-    assert.equal(body.genus, 4)
+    // Four Wave openings and two upright windows plus two bolt passages.
+    // The slot reduces the shoulder margin on this particular short grip.
+    assert.equal(body.genus, mount === 'round' ? 10 : 8)
     assert.equal(inspect(stl(parts[0])).bounds[2][0], c.gap)
   }
+})
+
+test('slot patterns leave independent passages through the exported body', () => {
+  const styles = ['base', 'stealth', 'cnc', 'wave', 'hybrid']
+  const counts = {
+    classic: [2, 4, 7, 6, 8],
+    sport: [4, 6, 9, 8, 12],
+    ergo: [2, 4, 7, 6, 8],
+    z: [2, 2, 5, 4, 6],
+    simple: [2, 2, 5, 4, 6],
+  }
+  for (const [handle, expected] of Object.entries(counts))
+    for (const [i, style] of styles.entries()) {
+      const c = {
+        ...initial,
+        ...(handle === 'simple' ? simpleDefaults : {}),
+        handle,
+        style,
+        angle: handle === 'z' ? 90 : 0,
+        slots: true,
+        hybrid: false,
+        labels: { ...initial.labels, top: { text: '', mode: 'engrave' } },
+      }
+      const mesh = inspect(stl(generate(w, c, fonts).at(-1)))
+      const name = handle + ' ' + style
+      if (handle === 'simple') assert.deepEqual(mesh.bounds[1], [-12.5, 12.5])
+      assert.equal(mesh.genus, 2 + expected[i], name)
+      const rise =
+        (style === 'wave' ? 6 : style === 'hybrid' ? 3.5 : 0) *
+        (handle === 'simple' ? 0.55 : 1)
+      assert.ok(
+        Math.abs(
+          mesh.bounds[2][1] - ((handle === 'simple' ? 40 : 103) + rise),
+        ) < 0.001,
+        name,
+      )
+    }
+})
+test('unperforated Sport and its curved lettering retain a continuous grip', () => {
+  for (const style of ['wave', 'hybrid'])
+    for (const mode of ['engrave', 'raised', 'inlay']) {
+      const c = {
+        ...initial,
+        style,
+        handle: 'sport',
+        hybrid: false,
+        slots: false,
+        labels: { ...initial.labels, top: { text: 'BIG AIR', mode } },
+      }
+      const parts = generate(w, c, fonts)
+      assert.equal(inspect(stl(parts.at(-1))).genus, 2)
+      assert.equal(parts.length > 1, mode === 'inlay')
+    }
 })

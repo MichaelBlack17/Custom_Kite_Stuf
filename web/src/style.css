@@ -1186,3 +1186,30 @@ input[aria-invalid='true'] {
     font-size: 16px;
   }
 }
+
+.walls input {
+  width: 78px;
+  min-height: 40px;
+  padding: 6px;
+  background: var(--tint);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+}
+.walls p,
+.wall-result small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.wall-result {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.walls strong {
+  color: #b43e09;
+}
+.surf .walls strong {
+  color: #ff9968;
+}

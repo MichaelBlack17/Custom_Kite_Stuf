@@ -29,7 +29,7 @@ if (save) mkdirSync(root, { recursive: true })
 const all = process.argv.includes('--all')
 for (const handle of ['classic', 'sport', 'ergo', 'z', 'simple'])
   for (const zProfile of handle === 'z' ? ['smooth', 'angular'] : ['smooth'])
-    for (const style of ['base', 'stealth', 'cnc', 'sport', 'hybrid'])
+    for (const style of ['base', 'stealth', 'cnc', 'wave', 'hybrid'])
       for (const externalFeet of handle === 'simple' ? [true] : [false, true])
         for (const mount of ['round', 'slot'])
           for (const sensor of all ? [false, true] : [false])
@@ -56,6 +56,7 @@ for (const handle of ['classic', 'sport', 'ergo', 'z', 'simple'])
                 ...initial,
                 ...(simple ? simpleDefaults : {}),
                 ...dims,
+                slots: true,
                 style,
                 handle,
                 zProfile,

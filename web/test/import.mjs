@@ -24,7 +24,7 @@ try {
     'z',
     ...handles.flatMap((h) => [h + '-round', h + '-slot']),
     ...handles.flatMap((h, i) =>
-      ['stealth', 'sport', 'cnc', 'hybrid'].map(
+      ['stealth', 'wave', 'cnc', 'hybrid'].map(
         (s) => h + '-' + (i ? 'slot' : 'round') + '-' + s,
       ),
     ),
@@ -60,13 +60,14 @@ try {
                     ? 160
                     : style === 'hybrid'
                       ? 171.92
-                      : style === 'sport'
+                      : style === 'wave'
                         ? 160.41
                         : 164
                 : handle === 'ergo'
                   ? 36
                   : 22,
-            name === 'z' ? 105 : 103,
+            (name === 'z' ? 105 : 103) +
+              (style === 'wave' ? 6 : style === 'hybrid' ? 3.5 : 0),
           ]
     expected.forEach((v, i) => assert.ok(Math.abs(report.size[i] - v) < 0.1))
   }

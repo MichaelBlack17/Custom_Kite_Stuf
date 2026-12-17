@@ -37,6 +37,7 @@ export function checkMesh(part: Part) {
     fail('mesh')
   const n = v.length / 3,
     edges = new Map<number, number>()
+  const next = new Uint32Array(t.length)
   const parent = Uint32Array.from({ length: n }, (_, i) => i)
   function root(i: number) {
     while (parent[i] !== i) {
@@ -67,13 +68,28 @@ export function checkMesh(part: Part) {
         q = t[i + ((j + 1) % 3)]
       const key = Math.min(p, q) * n + Math.max(p, q)
       parent[root(p)] = root(q)
-      const prev = edges.get(key),
-        dir = p < q ? 1 : -1
-      if (prev !== undefined && prev !== -dir) fail('edge')
-      edges.set(key, prev === undefined ? dir : 0)
+      // Store corner + 1 until the opposite half-edge closes this edge.
+      const prev = edges.get(key)
+      if (prev === undefined) edges.set(key, i + j + 1)
+      else {
+        const k = prev - 1
+        if (!prev || t[k] !== q) fail('edge')
+        next[i + j] = k - (k % 3) + ((k + 1) % 3)
+        next[k] = i + ((j + 1) % 3)
+        edges.set(key, 0)
+      }
     }
   }
   for (const dir of edges.values()) if (dir) fail('edge')
+  // Opposite half-edges induce one cycle of incident corners per manifold vertex.
+  const visited = new Uint8Array(t.length),
+    seen = new Uint8Array(n)
+  for (let i = 0; i < t.length; i++) {
+    if (visited[i]) continue
+    if (seen[t[i]]) fail('vertex')
+    seen[t[i]] = 1
+    for (let k = i; !visited[k]; k = next[k]) visited[k] = 1
+  }
   if (!(volume > 0)) fail('volume')
   if (selfIntersects(part)) fail('selfIntersection')
   const first = root(t[0])

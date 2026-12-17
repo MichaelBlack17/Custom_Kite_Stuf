@@ -1,3 +1,4 @@
+import { sampleWalls } from '../src/walls.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import init from 'manifold-3d'
@@ -7,8 +8,7 @@ import { initial } from '../src/config.ts'
 
 const w = await init()
 w.setup()
-function sample() {
-  const m = w.Manifold.cube([10, 20, 30])
+function sample(m = w.Manifold.cube([10, 20, 30])) {
   try {
     const { vertProperties, triVerts } = m.getMesh()
     return {
@@ -86,4 +86,48 @@ test('closed shells with crossing or coplanar faces fail before either download'
 })
 test('disconnected shells are rejected before the preview is accepted', () => {
   assert.throws(() => checkMesh(combined([11, 0, 0])), /integrity:body/)
+})
+
+test('two closed tetrahedra pinched at a single vertex block both exports', () => {
+  const part = {
+    ...sample(),
+    vertices: new Float32Array([
+      0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 0, 0, -1, 0, 0, 0, -1,
+    ]),
+    triangles: new Uint32Array([
+      0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3, 4, 5, 0, 6, 4, 0, 5, 6, 0, 6, 5, 4,
+    ]),
+  }
+  assert.throws(() => checkMesh(part), /vertex:body/)
+  for (const format of ['stl', '3mf'])
+    assert.throws(
+      () => exportFiles([part], initial.colors, format),
+      /vertex:body/,
+    )
+})
+
+test('wall samples follow inclined faces and stop at the nearest exit', () => {
+  const box = w.Manifold.cube([20, 12, 1.25])
+  const report = sampleWalls(w, sample(box.rotate([21, 34, 13])))
+  assert.ok(report.count > 0)
+  assert.ok(Math.abs(report.minimum.mm - 1.25) < 1e-5)
+  box.delete()
+  const outer = w.Manifold.cube([10, 10, 10], true),
+    inner = w.Manifold.cube([8, 8, 12], true)
+  const tube = sampleWalls(w, sample(outer.subtract(inner)))
+  assert.ok(Math.abs(tube.minimum.mm - 1) < 1e-5)
+  inner.delete()
+  outer.delete()
+})
+test('no opposing face means no minimum', () => {
+  const part = {
+    ...sample(),
+    vertices: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]),
+    triangles: new Uint32Array([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]),
+  }
+  assert.deepEqual(sampleWalls(w, part), {
+    name: 'body',
+    count: 0,
+    minimum: null,
+  })
 })

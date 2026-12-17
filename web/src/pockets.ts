@@ -23,9 +23,9 @@ export function pockets(
   window:
     readonly [readonly [number, number], readonly [number, number]] | undefined,
 ) {
-  const sport = c.style === 'sport',
+  const wave = c.style === 'wave',
     simple = c.handle === 'simple'
-  if (c.style !== 'cnc' && !(c.angle && sport)) return []
+  if (c.style !== 'cnc' && !(c.angle && wave)) return []
   const axis = (t: number) =>
     legs.reduce((a, b) =>
       Math.abs((b[7] ?? -2) - t) < Math.abs((a[7] ?? -2) - t) ? b : a,
@@ -38,10 +38,10 @@ export function pockets(
         (s[5] ?? 0) + face * s[4],
         (s[1] + s[3]) / 2,
       ]
-      let a = center(axis(simple ? 0.09 : sport ? 0.32 : 0.25)),
-        b = center(axis(simple ? 0.44 : sport ? 0.68 : 0.75))
+      let a = center(axis(simple ? 0.09 : wave ? 0.32 : 0.25)),
+        b = center(axis(simple ? 0.44 : wave ? 0.68 : 0.75))
       const m = axis(0.5)
-      let radius = simple ? 1.65 : sport ? 3.2 : c.angle ? 3.6 : 4
+      let radius = simple ? 1.65 : wave ? 3.2 : c.angle ? 3.6 : 4
       if (window) {
         const [[x, h], [end, k]] = window
         a = [x, a[1], h]
@@ -56,11 +56,11 @@ export function pockets(
         const [X, Y, Z] = add(add(add(a, u, x), v, y), n, d * face)
         return [side * X, c.angle ? side * Y : Y, Z]
       }
-      // Trace the rolled Sport skin from the outside, without bending the
+      // Trace the rolled Wave skin from the outside, without bending the
       // projected outline. A separate shoulder creates the small edge bevel.
       const vertices: number[] = [],
         triangles: number[] = []
-      const depth = simple ? 1 : sport ? 1.55 : 1.8
+      const depth = simple ? 1 : wave ? 1.55 : 1.8
       const path: number[][] = []
       const arc = 12,
         steps = Math.ceil(length / 2)
@@ -73,7 +73,7 @@ export function pockets(
         const t = (Math.PI * (1 - i / arc)) / 2
         path.push([length, Math.cos(t), Math.sin(t)])
       }
-      const layers = sport
+      const layers = wave
         ? [
             [0.58, -depth],
             [0.82, -1.15],

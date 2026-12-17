@@ -85,8 +85,19 @@ try {
     )
     assert.deepEqual(previewFile, originalFile)
     await close()
+    await l('.walls summary').click()
+    await l('.wall-result small').first().waitFor()
+    assert.match(await l('.walls').innerText(), /XYZ/)
+    await l('.walls input').fill('100')
+    await l('.walls strong').first().waitFor()
+    await l('.walls input').fill('0.000001')
+    assert.equal(await l('.walls strong').count(), 0)
+    const previous = await l('.wall-result').first().innerText()
     await l('.choice button').nth(3).click()
     await ready()
+    await l('.wall-result small').first().waitFor()
+    assert.notEqual(await l('.wall-result').first().innerText(), previous)
+    await l('.walls summary').click()
     await l('.views .dims').click()
     await snapshot('guides-z')
     assert.deepEqual(await l('.guides text').allTextContents(), ['180', '73'])
@@ -281,12 +292,7 @@ try {
     await ready()
     for (const [i, name] of ['classic', 'sport', 'ergo', 'z'].entries()) {
       await l('.choice button').nth(i).click()
-      for (const [j, style] of [
-        'stealth',
-        'sport',
-        'cnc',
-        'hybrid',
-      ].entries()) {
+      for (const [j, style] of ['stealth', 'wave', 'cnc', 'hybrid'].entries()) {
         await l('.style-options button').nth(j).click()
         await ready()
         assert.equal(
