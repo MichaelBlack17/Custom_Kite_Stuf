@@ -331,7 +331,7 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
     // Collapse near-collinear slivers along the cut contours before float32 export.
     body = keep(body.simplify(0.0002))
     take('body', 'body', body)
-    if (c.handle === 'sport') {
+    if (c.handle === 'sport' || c.handle === 'classic') {
       // Restore the two printing planes after simplification. Leave raised
       // lettering and any geometry outside float32 rounding distance intact.
       const v = parts[parts.length - 1].vertices

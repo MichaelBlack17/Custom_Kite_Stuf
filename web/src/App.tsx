@@ -177,20 +177,20 @@ export default function App() {
   }
   const styleInfo = {
     stealth: t(
-      'Скошенные плечи и широкие фаски',
-      'Sloping shoulders and wide bevels',
+      'Длинные скосы плеч и широкие фаски',
+      'Long shoulder cuts and wide bevels',
     ),
     sport: t(
-      'Изогнутые опоры с волнообразным рельефом',
+      'Приталенные стойки с плавными выемками',
       'Swept arms with flowing grooves',
     ),
     cnc: t(
-      'Прямые грани и углубления в опорах',
-      'Straight edges and recessed panels',
+      'Короткие скосы и прямые карманы',
+      'Short chamfers and machined pockets',
     ),
     hybrid: t(
-      'Плавные плечи с плоскими гранями на опорах',
-      'Rounded bends with flat faces on the arms',
+      'Округлый свод и гранёные стойки',
+      'Rounded arch and faceted struts',
     ),
   }
   const fileTitle =

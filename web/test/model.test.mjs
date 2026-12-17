@@ -321,17 +321,67 @@ for (const zProfile of ['smooth', 'angular']) {
       }
   })
 }
-for (const handle of ['classic', 'sport', 'ergo', 'z']) {
+// Sample the outer rail at fixed heights. A volume difference alone
+// cannot tell a changed silhouette from an invisible internal recess.
+function silhouette({ vertices: v, triangles: t }, axis, top) {
+  const samples = Array.from(
+    { length: 24 },
+    (_, i) => 11 + ((top - 11) * (i + 0.5)) / 24,
+  )
+  const outline = samples.map(() => -Infinity)
+  for (let i = 0; i < t.length; i++) {
+    const a = t[i] * 3,
+      b = t[i % 3 === 2 ? i - 2 : i + 1] * 3
+    const z = v[a + 2],
+      dz = v[b + 2] - z
+    if (!dz) continue
+    for (let j = 0; j < samples.length; j++) {
+      const u = (samples[j] - z) / dz
+      if (u >= 0 && u <= 1)
+        outline[j] = Math.max(
+          outline[j],
+          v[a + axis] + u * (v[b + axis] - v[a + axis]),
+        )
+    }
+  }
+  assert.ok(outline.every(Number.isFinite))
+  return outline
+}
+for (const handle of ['classic', 'sport', 'ergo', 'z', 'simple']) {
   test(
     handle + ' / distinct styles keep mount centres and grip clearance',
     () => {
-      const volumes = new Set()
+      const volumes = new Set(),
+        profiles = new Map()
+      const simple = handle === 'simple'
       for (const style of ['base', 'stealth', 'sport', 'cnc', 'hybrid']) {
-        const c = { ...initial, handle, style, angle: handle === 'z' ? 90 : 0 }
-        const parts = generate(w, c, fonts).map((p) => inspect(stl(p)))
+        const c = {
+          ...initial,
+          ...(simple ? simpleDefaults : {}),
+          hybrid: true,
+          handle,
+          style,
+          angle: handle === 'z' ? 90 : 0,
+        }
+        if (simple) c.length = simpleLength(c)
+        const built = generate(w, c, fonts)
+        const parts = built.map((p) => inspect(stl(p)))
         assert.equal(parts[0].bounds[2][0], c.gap)
         const body = parts.at(-1)
-        assert.deepEqual(body.bounds[0], [-104, 104])
+        assert.deepEqual(body.bounds[0], simple ? [-100, 100] : [-104, 104])
+        const curve = silhouette(
+          built.at(-1),
+          c.angle ? 1 : 0,
+          c.gap + c.diameter + (simple ? 4 : 0),
+        )
+        for (const [name, other] of profiles) {
+          const delta = Math.max(...curve.map((x, i) => Math.abs(x - other[i])))
+          assert.ok(
+            delta > 1,
+            handle + ' ' + style + ' vs ' + name + ' ' + delta,
+          )
+        }
+        profiles.set(style, curve)
         volumes.add(Math.round(body.volume))
         for (const x of [-90, 90]) {
           const rim = body.points.filter(
@@ -565,3 +615,24 @@ for (const [handle, style] of [
       }
     },
   )
+
+test('Sport / a short grip on wide external mounts leaves both windows open', () => {
+  const c = {
+    ...initial,
+    handle: 'sport',
+    style: 'sport',
+    externalFeet: true,
+    spacing: 220,
+    gap: 110,
+    length: 92,
+    diameter: 34,
+    bore: 4,
+    slots: true,
+  }
+  for (const mount of ['round', 'slot']) {
+    const parts = generate(w, { ...c, mount }, fonts)
+    const body = inspect(stl(parts.at(-1)))
+    assert.equal(body.genus, 4)
+    assert.equal(inspect(stl(parts[0])).bounds[2][0], c.gap)
+  }
+})

@@ -64,12 +64,12 @@ function transverse(c: Config, travel: number, top: number) {
     const inner = shoulder + (cnc ? 11 : 14)
     const bevel = cnc ? 3 : 7
     half.push(
-      [outer - (cnc ? 12 : 19), top, shoulder + 5, bottom, width, 0, corner],
+      [outer - (cnc ? 7 : 29), top, shoulder + 5, bottom, width, 0, corner],
       [
         outer,
-        top - (cnc ? 12 : 17),
+        top - (cnc ? 7 : 22),
         inner,
-        bottom - 7,
+        bottom - (cnc ? 4 : 9),
         14,
         reach * 0.09,
         bevel,
@@ -78,7 +78,7 @@ function transverse(c: Config, travel: number, top: number) {
     straight(
       half,
       [
-        outer - (stealth ? 4 : 0),
+        outer - (stealth ? 7 : 0),
         bottom - 13,
         inner,
         bottom - 13,
@@ -109,14 +109,18 @@ function transverse(c: Config, travel: number, top: number) {
   } else {
     const center = bottom - 9
     const outer = top - center
-    // Concentric paths keep the two edges tangent to the central grip.
+    const hybrid = c.style === 'hybrid'
+    const racing = c.style === 'sport'
+    // Keep both elbow endpoints tangent while changing the shoulder outline.
+    const bulge = hybrid ? 6 : racing ? -5 : 0
+    // The offset vanishes at both ends of the arc.
     for (let i = 1; i <= 36; i++) {
       const t = i / 36,
         a = (t * 2 * Math.PI) / 3
       const s = Math.sin(a),
         k = Math.cos(a)
       half.push([
-        shoulder + outer * s,
+        shoulder + outer * s + bulge * Math.sin(Math.PI * t) ** 2,
         center + outer * k,
         shoulder + 9 * s,
         center + 9 * k,
@@ -148,10 +152,17 @@ function transverse(c: Config, travel: number, top: number) {
           3 * u * t * t * base[j] +
           t ** 3 * foot[j]!,
       ) as Section
-      if (c.style === 'hybrid')
-        section[6] = section[6]! - 4 * Math.sin(Math.PI * t)
-      if (c.style === 'sport')
+      if (c.style === 'hybrid') {
+        section[0] += 5 * Math.sin(Math.PI * t) ** 2
+        section[6] = section[6]! - 3 * Math.sin(Math.PI * t) ** 2
+      }
+      if (c.style === 'sport') {
+        // End the sweep before the strut enters the screw channel.
+        const sweep = t < 0.5 ? 2.5 * Math.sin(2 * Math.PI * t) ** 2 : 0
+        section[0] -= sweep
+        section[2] -= sweep
         section[6] = section[6]! - 2 * Math.sin(Math.PI * t)
+      }
       section[7] = 1 - t
       half.push(section)
     }
@@ -188,7 +199,7 @@ function transverse(c: Config, travel: number, top: number) {
     legs: half.slice(),
     mesh: loft(
       (angular ? bevelElbows(half) : half).reverse(),
-      angular ? 1 : c.externalFeet ? 8 : 16,
+      angular || c.style === 'hybrid' ? 1 : c.externalFeet ? 8 : 16,
       corner,
       false,
     ),
@@ -236,15 +247,22 @@ function simple(c: Config, top: number) {
   for (let i = 0; i < 32; i++) {
     const t = i / 32,
       a = (t * Math.PI) / 2
-    const bevel = (v: number) => (v <= 0.5 ? v * 0.6 : 0.3 + (v - 0.5) * 1.4)
+    const kneeRatio = c.style === 'cnc' ? 0.14 : 0.43
+    const bevel = (v: number) =>
+      v <= 0.5 ? v * 2 * kneeRatio : kneeRatio + (v - 0.5) * 2 * (1 - kneeRatio)
     const x = angular ? 1 - bevel(t) : Math.cos(a)
     const h = angular ? bevel(1 - t) : 1 - Math.sin(a)
+    const sweep =
+      Math.sin(Math.PI * t) ** 2 *
+      (c.style === 'sport' ? -3 : c.style === 'hybrid' ? 1.8 : 0)
     const radius =
-      c.style === 'hybrid' ? corner - 1.6 * Math.sin(t * Math.PI) : corner
+      c.style === 'hybrid'
+        ? corner + (4.1 - corner) * Math.sin(t * Math.PI) ** 2
+        : corner
     half.push([
-      L + 25 * x,
+      L + 25 * x + sweep,
       top - (top - knee) * h,
-      L + 15 * x,
+      L + 15 * x + sweep,
       c.gap - (c.gap - knee) * h,
       w,
       0,
@@ -260,7 +278,12 @@ function simple(c: Config, top: number) {
   return {
     window: undefined,
     legs: half.slice(),
-    mesh: loft(half, angular ? 1 : 6, corner, c.style === 'sport'),
+    mesh: loft(
+      half,
+      angular || c.style === 'hybrid' ? 1 : 6,
+      corner,
+      c.style === 'sport',
+    ),
   }
 }
 
@@ -296,17 +319,33 @@ export function arch(c: Config, travel: number, top: number) {
             : 4.5
   if (cnc || stealth) {
     const bevel = cnc ? 3 : Math.min(width - 2, 7)
-    const knee = Math.min(outside, shoulder + (cnc ? 32 : 38))
+    const knee = Math.min(outside, shoulder + (cnc ? 29 : 41))
     const innerKnee = Math.min(inside, shoulder + (cnc ? 9 : 12))
     straight(
       half,
       [outside, 11, inside, 11, width, 0, bevel],
-      [knee, top - (cnc ? 13 : 19), innerKnee, bottom - 8, width, 0, bevel],
+      [
+        knee,
+        top - (cnc ? 7 : 26),
+        innerKnee,
+        bottom - (cnc ? 5 : 10),
+        width,
+        0,
+        bevel,
+      ],
     )
     half.push(
-      [knee, top - (cnc ? 13 : 19), innerKnee, bottom - 8, width, 0, bevel],
       [
-        shoulder + (knee - shoulder) * 0.55,
+        knee,
+        top - (cnc ? 7 : 26),
+        innerKnee,
+        bottom - (cnc ? 5 : 10),
+        width,
+        0,
+        bevel,
+      ],
+      [
+        shoulder + (knee - shoulder) * (cnc ? 0.76 : 0.21),
         top,
         shoulder + (innerKnee - shoulder) * 0.45,
         bottom,
@@ -321,30 +360,35 @@ export function arch(c: Config, travel: number, top: number) {
       const taper = Math.min(
         1,
         (ergo ? 0.98 : sport ? 0.8 : 0.42) +
-          (c.style === 'sport' ? -0.14 : c.style === 'hybrid' ? 0.16 : 0),
+          (c.style === 'sport' ? -0.18 : c.style === 'hybrid' ? 0.3 : 0),
       )
       const radius =
         c.style === 'hybrid'
-          ? gripCorner + (2.6 - gripCorner) * Math.sin(Math.PI * t) ** 2
+          ? gripCorner + (7 - gripCorner) * Math.sin(Math.PI * t) ** 2
           : c.style === 'sport'
             ? gripCorner + (5 - gripCorner) * Math.sin(Math.PI * t)
             : gripCorner
+      const sweep = c.style === 'sport' ? -4 * Math.sin(Math.PI * t) ** 2 : 0
       half.push([
-        bez(
-          outside,
-          outside - (outside - shoulder) * (1 - taper),
-          Math.min(outside, L + (sport ? 18 : ergo ? 27 : 12)),
-          shoulder,
-          t,
-        ),
+        // On widely spaced outboard feet the outer rail must clear both
+        // ends and the middle of the straight lightening slot.
+        (sport && c.externalFeet ? 0 : sweep) +
+          bez(
+            outside,
+            outside - (outside - shoulder) * (1 - taper),
+            Math.min(outside, L + (sport ? 18 : ergo ? 27 : 12)),
+            shoulder,
+            t,
+          ),
         bez(11, top * (sport ? 0.68 : ergo ? 0.79 : 0.64), top, top, t),
-        bez(
-          inside,
-          inside - (inside - shoulder) * (sport ? 0 : ergo ? 0.37 : 0.61),
-          Math.min(inside, shoulder + (sport ? 19 : ergo ? 12 : 9)),
-          shoulder,
-          t,
-        ),
+        sweep +
+          bez(
+            inside,
+            inside - (inside - shoulder) * (sport ? 0 : ergo ? 0.37 : 0.61),
+            Math.min(inside, shoulder + (sport ? 19 : ergo ? 12 : 9)),
+            shoulder,
+            t,
+          ),
         bez(11, bottom * (sport || ergo ? 0.81 : 0.64), bottom, bottom, t),
         ergo && !c.sensor ? 15 - 3 * Math.sin(Math.PI * t) + t : width,
         0,
@@ -370,8 +414,9 @@ export function arch(c: Config, travel: number, top: number) {
   }
   // Keep the 15 mm counterbore on a flat face with 0.5 mm spare per
   // side. Crossing the two outer bevels creates peaks in the screw lip.
-  const face = stealth && !c.externalFeet && !ergo ? 8 : 0
-  // For outboard Sport feet the leg can lean substantially. Read both
+  const protectFace = (stealth && !ergo) || c.style === 'hybrid'
+  const face = protectFace && !c.externalFeet ? 8 : 0
+  // A short grip on widely spaced inserts can also lean inwards. Read both
   // rails at the height of each end of the window, before loft reverses half.
   function centre(height: number) {
     function rail(axis: 0 | 2) {
@@ -389,10 +434,10 @@ export function arch(c: Config, travel: number, top: number) {
     sport && c.slots
       ? (() => {
           const x = H - travel - 17
-          const start = c.externalFeet ? centre(c.gap * 0.36) : x
-          const end = c.externalFeet
-            ? centre(c.gap * 0.74)
-            : x - 2 - Math.max(0, x - L - 10) * 0.1
+          const limit = (h: number, target: number) =>
+            c.externalFeet ? centre(h) : Math.min(target, centre(h))
+          const start = limit(c.gap * 0.36, x)
+          const end = limit(c.gap * 0.74, x - 2 - Math.max(0, x - L - 10) * 0.1)
           return [
             [start, c.gap * 0.36],
             [end, c.gap * 0.74],
@@ -403,7 +448,7 @@ export function arch(c: Config, travel: number, top: number) {
     legs: half.slice(),
     mesh: loft(
       half,
-      cnc || stealth ? 1 : 6,
+      cnc || stealth || c.style === 'hybrid' ? 1 : 6,
       gripCorner,
       c.style === 'sport',
       face,
