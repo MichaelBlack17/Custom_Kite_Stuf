@@ -64,7 +64,12 @@ try {
     assert.match(await l('.measurements').innerText(), /Разнесение/)
     await l('.views .spread').click()
     assert.equal(await l('.views .dims').getAttribute('aria-pressed'), 'true')
-    assert.equal(await l('.views button').count(), 2)
+    assert.equal(await l('.views button').count(), 3)
+    const wire = l('.views .wire')
+    const solid = await l('.viewport canvas').screenshot()
+    await wire.click()
+    assert.ok(!(await l('.viewport canvas').screenshot()).equals(solid))
+    await snapshot('wire')
     await l('.views .spread').click()
     await l('.cta').click()
     const previewFile = unzipSync(
@@ -73,6 +78,7 @@ try {
     await close()
     await l('.views .spread').click()
     await l('.views .dims').click()
+    await wire.click()
     await l('.cta').click()
     const originalFile = unzipSync(
       await save('dialog button.action:last-of-type', 'assembly.3mf'),
@@ -222,6 +228,11 @@ try {
             () => document.documentElement.scrollWidth <= innerWidth,
           ),
         )
+        if (style === 'stealth' && i === 0) {
+          await wire.click()
+          await snapshot('classic-wire')
+          await wire.click()
+        }
         if (style === 'cnc' && (i === 0 || i === 3)) {
           await page.waitForTimeout(150)
           await page.screenshot({

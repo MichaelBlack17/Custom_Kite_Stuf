@@ -306,13 +306,18 @@ export function arch(c: Config, travel: number, top: number) {
         : width,
     ])
   }
-  return loft(half, cnc || stealth ? 1 : 6, gripCorner, c.style)
+  // Keep the 15 mm counterbore on a flat face with 0.5 mm spare per
+  // side. Crossing the two outer bevels creates peaks in the screw lip.
+  const face = stealth && !c.externalFeet && !ergo ? 8 : 0
+  return loft(half, cnc || stealth ? 1 : 6, gripCorner, c.style, face, shoulder)
 }
 function loft(
   half: Section[],
   steps: number,
   defaultRadius: number,
   style: Config['style'],
+  minOuterHalfFace = 0,
+  shoulder = 0,
 ) {
   const rings: Section[] = [
     ...half
@@ -344,7 +349,7 @@ function loft(
     t = 0,
   ] of rings) {
     const len = Math.hypot(x - u, z - v)
-    const radius = Math.min(corner, len / 2 - 0.8)
+    const innerRadius = Math.min(corner, len / 2 - 0.8)
     const point = (across: number, y: number) =>
       vertices.push(
         u + ((x - u) * across) / len,
@@ -352,6 +357,11 @@ function loft(
         v + ((z - v) * across) / len,
       )
     for (let q = 0; q < 4; q++) {
+      const outerLeg = (q === 0 || q === 3) && Math.abs(x) > shoulder
+      const radius =
+        outerLeg && minOuterHalfFace
+          ? Math.min(innerRadius, width - minOuterHalfFace)
+          : innerRadius
       for (let i = 0; i <= steps; i++) {
         const theta = ((q + i / steps) * Math.PI) / 2
         const across =

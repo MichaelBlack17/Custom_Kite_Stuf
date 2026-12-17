@@ -402,3 +402,40 @@ test('Simple / styles, changing board spacing, slots, WOO and TPU', () => {
       ])
     }
 })
+
+test('Stealth screw recess has no secondary peaks on either side of each foot', () => {
+  for (const mount of ['round', 'slot'])
+    for (const handle of ['classic', 'sport']) {
+      for (const dims of [
+        {},
+        { spacing: 220, gap: 110, length: 92 },
+        { spacing: 160, gap: 50, length: 92, diameter: 26 },
+      ]) {
+        const c = { ...initial, ...dims, handle, style: 'stealth', mount }
+        const body = inspect(
+          stl(generate(w, c, fonts).find((p) => p.name === 'body')),
+        )
+        const end = c.spacing / 2 + (mount === 'slot' ? 5 : 0)
+        for (const side of [-1, 1])
+          for (const sign of [-1, 1]) {
+            // Follow the outer quadrant of the Ø15 counterbore from its low
+            // point to the side. The floor at z=11 is not part of this lip.
+            const rim = body.points
+              .filter(
+                ([x, y, z]) =>
+                  z > 11.01 &&
+                  x * side >= end - 1e-4 &&
+                  y * sign >= -1e-4 &&
+                  Math.abs(Math.hypot(x * side - end, y) - 7.5) < 1e-4,
+              )
+              .sort((a, b) => sign * (a[1] - b[1]))
+            assert.ok(rim.length >= 5)
+            for (let i = 1; i < rim.length; i++)
+              assert.ok(
+                rim[i][2] >= rim[i - 1][2] - 0.001,
+                handle + ' ' + mount + ' lip reverses at ' + rim[i],
+              )
+          }
+      }
+    }
+})

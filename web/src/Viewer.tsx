@@ -13,6 +13,12 @@ function setup(el: HTMLDivElement) {
   el.append(canvas)
   const scene = new T.Scene(),
     group = new T.Group()
+  const edges = new T.MeshBasicMaterial({
+    color: 0xffffff,
+    wireframe: true,
+    toneMapped: false,
+    depthWrite: false,
+  })
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 2000)
   camera.up.set(0, 0, 1)
   const controls = new OrbitControls(camera, canvas)
@@ -115,6 +121,12 @@ function setup(el: HTMLDivElement) {
           toCreasedNormals(g, Math.PI / 5),
           new T.MeshStandardMaterial({ roughness: 0.5 }),
         )
+        // Share triangle positions with the shaded surface. The overlay follows
+        // exploded parts and uses the depth buffer to hide back edges.
+        const overlay = new T.Mesh(mesh.geometry, edges)
+        overlay.visible = false
+        overlay.renderOrder = 1
+        mesh.add(overlay)
         g.dispose()
         mesh.name = p.material
         place(mesh, p, mode, angle)
@@ -136,6 +148,18 @@ function setup(el: HTMLDivElement) {
         .map((n) => Number(n.toFixed(2)))
         .join(' × ')
     },
+    wireframe(on: boolean) {
+      for (const mesh of group.children as T.Mesh<
+        T.BufferGeometry,
+        T.MeshStandardMaterial
+      >[]) {
+        mesh.children[0].visible = on
+        mesh.material.polygonOffset = on
+        mesh.material.polygonOffsetFactor = 1
+        mesh.material.polygonOffsetUnits = 1
+      }
+      render()
+    },
     paint(colors: Config['colors']) {
       for (const obj of group.children as T.Mesh<
         T.BufferGeometry,
@@ -149,12 +173,14 @@ function setup(el: HTMLDivElement) {
       controls.dispose()
       canvas.removeEventListener('webglcontextrestored', render)
       clear()
+      edges.dispose()
       renderer.dispose()
       canvas.remove()
     },
   }
 }
 export function Viewer({
+  wire,
   angle,
   parts,
   colors,
@@ -166,6 +192,7 @@ export function Viewer({
   bore,
   ready,
 }: {
+  wire: boolean
   mode: Mode
   dims: boolean
   spacing: number
@@ -195,6 +222,9 @@ export function Viewer({
   useEffect(() => {
     bounds(view.current?.replace(parts, mode) ?? '')
   }, [parts, mode, angle])
+  useEffect(() => {
+    view.current?.wireframe(wire)
+  }, [wire, parts, mode, angle])
   useEffect(() => {
     view.current?.measure(dims ? spacing : 0, gap)
   }, [dims, spacing, gap])

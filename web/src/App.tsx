@@ -145,6 +145,7 @@ export default function App() {
     [advanced, mode] = useState(false)
   const [en, lang] = useState(false),
     [view, show] = useState<Mode>('assembly'),
+    [wire, setWire] = useState(false),
     [dims, measure] = useState(!surf)
   const [dialog, open] = useState(''),
     [message, say] = useState('')
@@ -534,8 +535,21 @@ export default function App() {
               </svg>
               <span>{t('Разнести', 'Explode')}</span>
             </button>
+            <button
+              className="wire"
+              aria-pressed={wire}
+              aria-label={t('Сетка', 'Wireframe')}
+              title={t('Сетка треугольников', 'Triangle wireframe')}
+              onClick={() => setWire(!wire)}
+            >
+              <svg viewBox="0 0 24 24">
+                <path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9M3 17l9-4 9 4M12 3v10" />
+              </svg>
+              <span>{t('Сетка', 'Wireframe')}</span>
+            </button>
           </div>
           <Viewer
+            wire={wire}
             angle={c.angle}
             parts={visible}
             colors={c.colors}
