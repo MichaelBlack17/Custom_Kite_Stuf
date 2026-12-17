@@ -8,8 +8,17 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/oswald':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/roboto':
         specifier: ^5.2.5
+        version: 5.3.1
+      '@fontsource/roboto-slab':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/russo-one':
+        specifier: ^5.3.1
         version: 5.3.1
       fflate:
         specifier: ^0.8.2
@@ -60,8 +69,17 @@ packages:
   '@dimforge/rapier3d-compat@0.12.0':
     resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
 
+  '@fontsource/oswald@5.3.1':
+    resolution: {integrity: sha512-O361rZh0GFNCui7R9o8i2meojQS0u5INNqZdSk5hQ0lRRmoz5Ua4Q8qu2Bl2F97R7rz7oupTsQPeUW4rEwFPSw==}
+
+  '@fontsource/roboto-slab@5.3.1':
+    resolution: {integrity: sha512-yEQaUR4OHZTvOcwYPKzTJpG2ddGg4sYnZ2WvoEAjj0cc5wkdbD+7RuhCRXB881hrT+Kj6zEy8aD6rz+rs1biag==}
+
   '@fontsource/roboto@5.3.1':
     resolution: {integrity: sha512-tkzW42hwQnrcWdr3yjZldgTslD3z9l8z93BE478r/hAWTDKoq4fZR6tgAaGVheYH8j+M/ffa8R8iaDPsau2fyw==}
+
+  '@fontsource/russo-one@5.3.1':
+    resolution: {integrity: sha512-+KMKhGlKfnsNmiFoF8gldTDI4PznXH96uWWFwBQ3NeCQNefTkGzKd9OB9Q+Cy23fNaTx5qCJh0UkVv1cV32BIw==}
 
   '@oxc-project/types@0.162.0':
     resolution: {integrity: sha512-SVukuGasuFVkkizEZzNKauDslMfxkN7zxH/62XF81EBwOutSbuiR+ZfhUNB5ub3qPou2Wdr0Pho2Q5fGal2hLQ==}
@@ -423,7 +441,13 @@ snapshots:
 
   '@dimforge/rapier3d-compat@0.12.0': {}
 
+  '@fontsource/oswald@5.3.1': {}
+
+  '@fontsource/roboto-slab@5.3.1': {}
+
   '@fontsource/roboto@5.3.1': {}
+
+  '@fontsource/russo-one@5.3.1': {}
 
   '@oxc-project/types@0.162.0': {}
 

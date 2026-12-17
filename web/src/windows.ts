@@ -1,3 +1,4 @@
+import { cells, hexagon } from './honeycomb.ts'
 import type { Vec2 } from 'manifold-3d'
 import type { Section } from './arch.ts'
 import type { Config } from './config.ts'
@@ -49,9 +50,9 @@ function rounded(points: Vec2[], trim: number) {
 export function windows(c: Config, top: number): Vec2[][] {
   if (!c.slots || c.sensor) return []
   const simple = c.handle === 'simple'
-  const n = { base: 2, stealth: 2, cnc: 5, wave: 4, hybrid: 6 }[c.style]
+  const n = { base: 2, stealth: 2, cnc: 6, wave: 4, hybrid: 6 }[c.style]
   const reach = span(c) - (c.handle === 'ergo' ? 4 : 2)
-  const web = simple ? 2.8 : 3.6
+  const web = c.style === 'cnc' ? 2.75 : simple ? 2.8 : 3.6
   const pitch = (2 * reach + web) / n
   const half = (pitch - web) / 2
   const floor = top - (simple ? c.diameter - 3.2 : c.diameter - 12.2)
@@ -76,20 +77,7 @@ export function windows(c: Config, top: number): Vec2[][] {
         h * 0.52,
       )
     } else if (c.style === 'cnc') {
-      const d = Math.min(h * 0.62, w * 0.42)
-      shape = rounded(
-        [
-          [-w + d, -h],
-          [w - d, -h],
-          [w, -h + d],
-          [w, h - d],
-          [w - d, h],
-          [-w + d, h],
-          [-w, h - d],
-          [-w, -h + d],
-        ],
-        0.45,
-      )
+      shape = rounded(hexagon(w * 0.96, h, 0.25), 0.32)
     } else if (c.style === 'hybrid') {
       // In a mirrored pair the slant alternates to form a truss.
       // Limit rib inclination on long, low grips. Horizontal pitch alone
@@ -217,6 +205,33 @@ export function shoulders(
   const bend = Math.min(angular ? 0.12 : 0.18, separation(m, a, b) / length)
   const nx = (b[1] - a[1]) / length,
     ny = (a[0] - b[0]) / length
+  if (cnc) {
+    // Align the facets with the shoulder chord instead of sweeping round ends.
+    const tip = length / 2 + radius * 0.8
+    const flat = length / 2 - radius * 0.4
+    const path = rounded(
+      [
+        [-tip, 0],
+        [-flat, -radius],
+        [flat, -radius],
+        [tip, 0],
+        [flat, radius],
+        [-flat, radius],
+      ],
+      0.35,
+    )
+    const right = path.map(([x, y]): Vec2 => [
+      (a[0] + b[0]) / 2 - ny * x - nx * y,
+      (a[1] + b[1]) / 2 + nx * x - ny * y,
+    ])
+    return [
+      right,
+      right
+        .slice()
+        .reverse()
+        .map(([x, y]): Vec2 => [-x, y]),
+    ]
+  }
   const curve: Vec2[] = []
   for (let i = 0; i <= 24; i++) {
     const t = i / 24,
@@ -292,4 +307,26 @@ export function lobes(a: Vec2, b: Vec2): Vec2[][] {
     )
   }
   return result
+}
+
+// Two staggered rows aligned with the Sport post.
+export function sportCells(a: Vec2, b: Vec2) {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const dx = (b[0] - a[0]) / length,
+    dz = (b[1] - a[1]) / length
+  const pitch = 8.35
+  const shape = rounded(hexagon(3.15, 3.55), 0.25)
+  return cells(length - 3, pitch, false, 3.55).flatMap(([x, y]) => {
+    const right = shape.map(([u, v]): Vec2 => [
+      a[0] + dx * (x + 1.5 + u) - dz * (y + v),
+      a[1] + dz * (x + 1.5 + u) + dx * (y + v),
+    ])
+    return [
+      right,
+      right
+        .slice()
+        .reverse()
+        .map(([x, y]): Vec2 => [-x, y]),
+    ]
+  })
 }

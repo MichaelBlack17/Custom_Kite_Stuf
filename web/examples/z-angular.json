@@ -26,14 +26,6 @@
     "top": {
       "text": "",
       "mode": "inlay"
-    },
-    "left": {
-      "text": "",
-      "mode": "raised"
-    },
-    "right": {
-      "text": "",
-      "mode": "raised"
     }
   }
 }

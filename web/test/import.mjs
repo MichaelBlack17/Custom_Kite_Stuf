@@ -22,6 +22,7 @@ try {
     'pocket',
     'angular-slot',
     'z',
+    'russo',
     ...handles.flatMap((h) => [h + '-round', h + '-slot']),
     ...handles.flatMap((h, i) =>
       ['stealth', 'wave', 'cnc', 'hybrid'].map(
@@ -38,6 +39,11 @@ try {
       file.toString('base64'),
     )
     console.log(name, report)
+    if (name === 'russo') {
+      assert.equal(report.meshes, 2)
+      assert.deepEqual(report.size, [208, 164, 105])
+      continue
+    }
     if (name === 'simple') {
       assert.equal(report.meshes, 4)
       assert.deepEqual(report.size, [200, 25, 40])

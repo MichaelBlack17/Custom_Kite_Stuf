@@ -8,6 +8,7 @@ export function bevelTool(
   b: Vec2,
   r: number,
   seat?: number,
+  outward = 0,
   custom?: { contour: Vec2[]; triangulate: ManifoldToplevel['triangulate'] },
 ) {
   const window = seat === undefined
@@ -22,6 +23,11 @@ export function bevelTool(
   function station(x: number, y: number, t: number) {
     const dx = Math.cos(t),
       dy = Math.sin(t)
+    // On the downhill side of an integrated post a uniform bevel leaves
+    // a knife edge. Set back the vertical wall before it meets the slope.
+    const relief = outward * Math.cos(t)
+    const extra = Math.max(0, relief) ** 2
+    const flare = width + 2.2 * extra
     function point(radius: number, z: number) {
       return world(x + radius * dx, y + radius * dy, z)
     }
@@ -29,8 +35,8 @@ export function bevelTool(
       const reach = window ? 40 : 170
       const hits = solid.rayCast(point(r, sign * reach), point(r, 0))
       const outside = solid.rayCast(
-        point(r + width, sign * reach),
-        point(r + width, 0),
+        point(r + flare, sign * reach),
+        point(r + flare, 0),
       )
       if (!hits.length || !outside.length) throw Error('mesh:body')
       const h = reach * (1 - hits[0].distance)
@@ -39,8 +45,8 @@ export function bevelTool(
       if (start <= (seat ?? 0) + 0.05) throw Error('bolt')
       return [
         point(r, sign * start),
-        point(r + width, sign * (k + 0.08)),
-        point(r + width, sign * reach),
+        point(r + flare + 1.4 * extra, sign * (k + 0.08)),
+        point(r + flare + 1.4 * extra, sign * reach),
       ]
     }
     const bottom = window ? edge(-1).reverse() : [point(r, seat!)]

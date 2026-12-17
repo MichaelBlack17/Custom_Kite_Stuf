@@ -420,9 +420,22 @@ try {
     assert.ok(z3['3D/3dmodel.model'])
     await close()
     await l('.lettering summary').click()
+    assert.equal(await l('.lettering button').count(), 3)
     await l('input[type=text]').fill('Кайт')
+    await l('.font-grid input[aria-label="Russo One"]').check()
     await click('Engrave')
+    assert.equal(
+      await l('.font-grid input:checked').getAttribute('aria-label'),
+      'Russo One',
+    )
+    await page.evaluate(() => document.fonts.ready.then(() => true))
+    await l('.lettering').screenshot({
+      path: 'test-output/fonts-' + width + '.png',
+    })
     await ready()
+    await l('.cta').click()
+    await save('dialog button.action:last-of-type', 'russo.3mf')
+    await close()
     await l('button.accent').last().click()
     const pixels = await page.evaluate(() => {
       const c = document.createElement('canvas')

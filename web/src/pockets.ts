@@ -1,6 +1,7 @@
+import { cells, hexagon } from './honeycomb.ts'
 import type { Manifold, Vec3 } from 'manifold-3d'
 import type { Section } from './arch.ts'
-import type { Config } from './config.ts'
+import { slotTravel, type Config } from './config.ts'
 
 const add = (a: Vec3, b: Vec3, t: number): Vec3 => [
   a[0] + t * b[0],
@@ -26,6 +27,7 @@ export function pockets(
   const wave = c.style === 'wave',
     simple = c.handle === 'simple'
   if (c.style !== 'cnc' && !(c.angle && wave)) return []
+  if (c.style === 'cnc' && window) return [] // through cells replace the blind pattern
   const axis = (t: number) =>
     legs.reduce((a, b) =>
       Math.abs((b[7] ?? -2) - t) < Math.abs((a[7] ?? -2) - t) ? b : a,
@@ -38,16 +40,10 @@ export function pockets(
         (s[5] ?? 0) + face * s[4],
         (s[1] + s[3]) / 2,
       ]
-      let a = center(axis(simple ? 0.09 : wave ? 0.32 : 0.25)),
+      const a = center(axis(simple ? 0.09 : wave ? 0.32 : 0.25)),
         b = center(axis(simple ? 0.44 : wave ? 0.68 : 0.75))
       const m = axis(0.5)
-      let radius = simple ? 1.65 : wave ? 3.2 : c.angle ? 3.6 : 4
-      if (window) {
-        const [[x, h], [end, k]] = window
-        a = [x, a[1], h]
-        b = [end, b[1], k]
-        radius = 5.65
-      }
+      const radius = 3.2
       const u = unit(add(b, a, -1))
       const n = unit(cross(u, [m[0] - m[2], 0, m[1] - m[3]]))
       const v = cross(n, u)
@@ -56,11 +52,82 @@ export function pockets(
         const [X, Y, Z] = add(add(add(a, u, x), v, y), n, d * face)
         return [side * X, c.angle ? side * Y : Y, Z]
       }
+      if (!wave) {
+        // On a low Z elbow the second row reaches the return of the strut.
+        const single = simple || (c.angle === 90 && c.gap < 70)
+        const width = simple ? 5.15 : c.angle ? 7.41 : 8.27
+        const pitch = width + (simple ? 1 : 1.18)
+        const shape = hexagon(width / 2, simple ? 2.97 : 3.7).reverse()
+        for (const [x, y] of cells(length, pitch, single)) {
+          // Cut each cell in the finished strut frame. The shallow end of
+          // the depth ramp preserves material alongside the screw channel.
+          const limit =
+            c.spacing / 2 - (c.mount === 'slot' ? slotTravel / 2 : 0)
+          const outer = Math.max(
+            ...shape.map(
+              ([dx, dy]) => a[0] + u[0] * (x + dx) + v[0] * (y + dy),
+            ),
+          )
+          const t = Math.max(0, Math.min(1, (limit - outer - 2) / 5))
+          const depth = simple
+            ? 1.5
+            : c.angle || c.externalFeet || c.sensor || c.handle === 'ergo'
+              ? 2.9
+              : 1.55 + 1.35 * t * t * (3 - 2 * t)
+          const vertices: number[] = [],
+            triangles: number[] = []
+          const rings = [
+            [0.63, -depth],
+            [0.73, -depth + 0.28],
+            [0.78, -0.56],
+            [1, 0.09],
+            [1, 4],
+          ]
+          let fits = true
+          for (const [dx, dy] of shape) {
+            for (const [scale, d] of rings) {
+              const X = x + dx * scale,
+                Y = (y + dy * scale) * (c.angle ? 0.88 : 1)
+              const hit = blank.rayCast(point(X, Y, 10), point(X, Y, -10))[0]
+              if (!hit || Math.abs(10 - 20 * hit.distance) > 2) {
+                fits = false
+                break
+              }
+              vertices.push(...point(X, Y, 10 - 20 * hit.distance + d))
+            }
+            if (!fits) break
+          }
+          if (!fits) continue
+          const stride = rings.length
+          function triangle(a: number, b: number, c0: number) {
+            if (face * (c.angle ? 1 : side) > 0) triangles.push(a, b, c0)
+            else triangles.push(a, c0, b)
+          }
+          for (let j = 0; j < 6; j++) {
+            const start = j * stride,
+              end = ((j + 1) % 6) * stride
+            for (let k = 0; k < stride - 1; k++) {
+              triangle(start + k, start + k + 1, end + k)
+              triangle(end + k, start + k + 1, end + k + 1)
+            }
+            if (j > 0 && j < 5) {
+              triangle(0, start, end)
+              triangle(stride - 1, end + stride - 1, start + stride - 1)
+            }
+          }
+          tools.push({
+            numProp: 3,
+            vertProperties: new Float32Array(vertices),
+            triVerts: new Uint32Array(triangles),
+          })
+        }
+        continue
+      }
       // Trace the rolled Wave skin from the outside, without bending the
       // projected outline. A separate shoulder creates the small edge bevel.
       const vertices: number[] = [],
         triangles: number[] = []
-      const depth = simple ? 1 : wave ? 1.55 : 1.8
+      const depth = 1.55
       const path: number[][] = []
       const arc = 12,
         steps = Math.ceil(length / 2)
@@ -73,20 +140,13 @@ export function pockets(
         const t = (Math.PI * (1 - i / arc)) / 2
         path.push([length, Math.cos(t), Math.sin(t)])
       }
-      const layers = wave
-        ? [
-            [0.58, -depth],
-            [0.82, -1.15],
-            [1, -0.38],
-            [1.14, 0.12],
-            [1.14, 5],
-          ]
-        : [
-            [1, -depth],
-            [1, -0.4],
-            [1 + 0.5 / radius, 0.1],
-            [1 + 0.5 / radius, 5],
-          ]
+      const layers = [
+        [0.58, -depth],
+        [0.82, -1.15],
+        [1, -0.38],
+        [1.14, 0.12],
+        [1.14, 5],
+      ]
       const count = 2 * path.length - 2
       for (let i = 0; i < count; i++) {
         const [x, dx, dy] = path[Math.min(i, count - i)]

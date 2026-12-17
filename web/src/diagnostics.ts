@@ -10,16 +10,12 @@ export function partLabel(name: string, en: boolean) {
         pad: 'Pad',
         sensor: 'WOO cover',
         top: 'Top',
-        left: 'Left',
-        right: 'Right',
       }
     : {
         body: 'Корпус',
         pad: 'Накладка',
         sensor: 'Крышка WOO',
         top: 'Верх',
-        left: 'Слева',
-        right: 'Справа',
       }
   return (
     (labels[zone] ?? name) +

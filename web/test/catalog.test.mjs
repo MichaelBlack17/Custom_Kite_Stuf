@@ -114,7 +114,7 @@ test('shape styles migrate, round-trip and reject invalid values', () => {
   delete legacy.style
   assert.deepEqual(parseConfig(JSON.stringify(legacy)), {
     ...legacy,
-    version: 6,
+    version: 8,
     style: 'base',
   })
   const old = { ...initial, version: 5, handle: 'sport', style: 'sport' }
@@ -162,4 +162,26 @@ test('real twintips keep model sources, artwork and independent measurements', (
     }
     assert.deepEqual(parseConfig(JSON.stringify(measured)), measured)
   }
+})
+
+test('v6 imports only the top label and drops retired side marks', () => {
+  const old = {
+    ...initial,
+    version: 6,
+    labels: {
+      ...initial.labels,
+      left: { text: 'A', mode: 'raised' },
+      right: { text: 'B', mode: 'inlay' },
+    },
+  }
+  assert.deepEqual(parseConfig(JSON.stringify(old)), initial)
+})
+
+test('Lettering font migration and validation', () => {
+  const load = (font, version = 8) =>
+    parseConfig(JSON.stringify({ ...initial, version, font }))
+  assert.equal(load(undefined, 7).font, 'roboto')
+  assert.equal(load('russo').font, 'russo')
+  assert.throws(() => load('constructor'))
+  assert.throws(() => load(undefined))
 })

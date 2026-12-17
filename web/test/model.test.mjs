@@ -1,3 +1,5 @@
+import { sampleWalls } from '../src/walls.ts'
+import { cells } from '../src/honeycomb.ts'
 import { arch } from '../src/arch.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -12,17 +14,17 @@ import {
 } from '../src/config.ts'
 import { generate } from '../src/model.ts'
 import { inspect, stl } from '../../prototype/stl.mjs'
-const fonts = ['latin', 'cyrillic'].map((name) =>
-  ot.parse(
-    Uint8Array.from(
-      readFileSync(
-        'node_modules/@fontsource/roboto/files/roboto-' +
-          name +
-          '-700-normal.woff',
-      ),
-    ).buffer,
-  ),
-)
+const loadFonts = (family, weight) =>
+  ['latin', 'cyrillic'].map((name) =>
+    ot.parse(
+      Uint8Array.from(
+        readFileSync(
+          `node_modules/@fontsource/${family}/files/${family}-${name}-${weight}-normal.woff`,
+        ),
+      ).buffer,
+    ),
+  )
+const fonts = loadFonts('roboto', 700)
 const w = await init()
 w.setup()
 for (const angle of [0, 90])
@@ -116,7 +118,7 @@ test('Z: short grip and minimum height keep both feet on the board', () => {
     assert.equal(meshes[0].bounds[2][0], 50)
   }
 })
-test('solid and raised / engraved text', () => {
+test('retired side text cannot change the body', () => {
   const parts = generate(
     w,
     {
@@ -131,9 +133,9 @@ test('solid and raised / engraved text', () => {
     fonts,
   )
   assert.equal(parts.length, 1)
-  assert.deepEqual(inspect(stl(parts[0])).bounds[1], [-12, 11])
+  assert.deepEqual(inspect(stl(parts[0])).bounds[1], [-11, 11])
 })
-test('bolt clearance, mixed alphabets and side insert', () => {
+test('bolt clearance and mixed alphabet top insert', () => {
   assert.throws(
     () =>
       generate(
@@ -154,16 +156,13 @@ test('bolt clearance, mixed alphabets and side insert', () => {
       length: 120,
       labels: {
         ...initial.labels,
-        left: { text: 'М7', mode: 'inlay' },
+        top: { text: 'М7', mode: 'inlay' },
         right: { text: 'A', mode: 'engrave' },
       },
     }
     const parts = generate(w, config, fonts)
-    assert.equal(parts.filter((p) => p.name.startsWith('left-')).length, 2)
-    if (!angle) {
-      for (const p of parts.filter((p) => p.name.startsWith('left-')))
-        assert.equal(inspect(stl(p)).bounds[1][0], -11)
-    }
+    assert.equal(parts.filter((p) => p.name.startsWith('top-')).length, 2)
+    assert.ok(parts.every((p) => !p.name.startsWith('right-')))
     for (const p of parts) inspect(stl(p))
   }
 })
@@ -529,7 +528,9 @@ for (const [handle, style] of [
     handle +
       ' / ' +
       style +
-      ' pockets keep parallel rims on both finished struts',
+      (style === 'cnc'
+        ? ' / angled cells retain a web on both finished struts'
+        : ' / pockets keep parallel rims on both finished struts'),
     () => {
       const c = {
         ...initial,
@@ -582,11 +583,17 @@ for (const [handle, style] of [
             const u = unit(plus(b, a, -1)),
               n = unit(cross(u, [x - r, 0, z - h])),
               v = cross(n, u)
-            for (const s of [0.2, 0.5, 0.8]) {
-              const axis = plus(a, plus(b, a, -1), s)
-              function depth(offset) {
+            const length = Math.hypot(...plus(b, a, -1))
+            const pitch = c.angle ? 8.59 : 9.45
+            const samples =
+              style === 'cnc'
+                ? cells(length, pitch)
+                : [0.2, 0.5, 0.8].map((t) => [length * t, 0])
+            for (const [station, row] of samples) {
+              const axis = plus(a, u, station)
+              function depth(offset, atAxis = axis) {
                 const point = (d) => {
-                  const [x, y, z] = plus(plus(axis, v, offset), n, face * d)
+                  const [x, y, z] = plus(plus(atAxis, v, offset), n, face * d)
                   return [x * side, c.angle ? y * side : y, z]
                 }
                 const spin = ([x, y, z]) => (c.angle ? [-y, x, z] : [x, y, z])
@@ -598,8 +605,20 @@ for (const [handle, style] of [
                     blank.rayCast(from, to)[0].distance)
                 )
               }
+              if (style === 'cnc') {
+                const offset = row * (c.angle ? 0.88 : 1)
+                assert.ok(depth(offset) > 1.3, 'blind cell')
+                if (station + pitch <= length + 0.1) {
+                  const gap = plus(axis, u, pitch / 2)
+                  assert.ok(
+                    Math.abs(depth(offset, gap)) < 0.01,
+                    'intact land between cells',
+                  )
+                }
+                continue
+              }
               assert.ok(depth(0) > 1.3, 'floor')
-              const radius = style === 'wave' ? 3.2 : c.angle ? 3.6 : 4
+              const radius = 3.2
               for (const sign of [-1, 1]) {
                 assert.ok(depth(sign * (radius - 0.3)) > 0.3, 'inside rim')
                 assert.ok(
@@ -642,11 +661,11 @@ test('Sport / a short grip on wide external mounts leaves both windows open', ()
 test('slot patterns leave independent passages through the exported body', () => {
   const styles = ['base', 'stealth', 'cnc', 'wave', 'hybrid']
   const counts = {
-    classic: [2, 4, 7, 6, 8],
-    sport: [4, 6, 9, 8, 12],
-    ergo: [2, 4, 7, 6, 8],
-    z: [2, 2, 5, 4, 6],
-    simple: [2, 2, 5, 4, 6],
+    classic: [2, 4, 8, 6, 8],
+    sport: [4, 6, 20, 8, 12],
+    ergo: [2, 4, 8, 6, 8],
+    z: [2, 2, 6, 4, 6],
+    simple: [2, 2, 6, 4, 6],
   }
   for (const [handle, expected] of Object.entries(counts))
     for (const [i, style] of styles.entries()) {
@@ -690,4 +709,80 @@ test('unperforated Sport and its curved lettering retain a continuous grip', () 
       assert.equal(inspect(stl(parts.at(-1))).genus, 2)
       assert.equal(parts.length > 1, mode === 'inlay')
     }
+})
+
+test('integrated seats have no sub-millimetre wall samples after machining', () => {
+  for (const handle of ['classic', 'sport', 'ergo'])
+    for (const style of ['base', 'stealth', 'cnc', 'wave', 'hybrid'])
+      for (const mount of ['round', 'slot']) {
+        const c = {
+          ...initial,
+          handle,
+          style,
+          mount,
+          hybrid: false,
+          labels: { top: { text: '', mode: 'engrave' } },
+        }
+        const part = generate(w, c, fonts).at(-1)
+        const { minimum } = sampleWalls(w, part)
+        assert.ok(
+          minimum && minimum.mm >= 1,
+          [handle, style, mount, JSON.stringify(minimum)].join(' '),
+        )
+      }
+})
+
+test('low CNC transverse grip keeps material under the honeycomb', () => {
+  for (const gap of [50, 65, 70]) {
+    const c = {
+      ...initial,
+      style: 'cnc',
+      handle: 'z',
+      angle: 90,
+      gap,
+      externalFeet: true,
+      spacing: 220,
+      length: 120,
+      diameter: 34,
+      bore: 4,
+    }
+    const part = generate(w, c, fonts).at(-1)
+    assert.ok(sampleWalls(w, part).minimum.mm >= 1)
+  }
+})
+
+test('Lettering fonts produce distinct Cyrillic and Latin solids', () => {
+  const sizes = new Set()
+  for (const [font, face] of [
+    ['roboto', fonts],
+    ['russo', loadFonts('russo-one', 400)],
+    ['oswald', loadFonts('oswald', 700)],
+    ['slab', loadFonts('roboto-slab', 700)],
+  ]) {
+    generate(w, { ...initial, font }, face)
+    for (const mode of ['inlay', 'engrave', 'raised']) {
+      if (font === 'russo')
+        generate(
+          w,
+          {
+            ...initial,
+            handle: 'z',
+            angle: 90,
+            gap: 75,
+            font,
+            labels: { top: { text: 'Кайт', mode } },
+          },
+          face,
+        )
+      const parts = generate(
+        w,
+        { ...initial, font, labels: { top: { text: 'Кайт A7', mode } } },
+        face,
+      )
+      const body = inspect(stl(parts.at(-1)))
+      assert.equal(body.bounds[2][0], 0)
+      if (mode === 'engrave') sizes.add(parts.at(-1).triangles.length)
+    }
+  }
+  assert.equal(sizes.size, 4)
 })

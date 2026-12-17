@@ -1,17 +1,18 @@
-import { crown, span, windows, shoulders, lobes } from './windows.ts'
+import {
+  sportCells,
+  crown,
+  span,
+  windows,
+  shoulders,
+  lobes,
+} from './windows.ts'
 import { pockets } from './pockets.ts'
 import { bevelTool } from './bevel.ts'
 import type { ManifoldToplevel, Manifold, Vec2 } from 'manifold-3d'
 import type { Font } from 'opentype.js'
 import { checkMesh, checkPair } from './diagnostics.ts'
 import { arch } from './arch.ts'
-import {
-  validate,
-  zones,
-  slotTravel,
-  simpleLength,
-  type Config,
-} from './config.ts'
+import { validate, slotTravel, simpleLength, type Config } from './config.ts'
 export type Part = {
   name: string
   material: keyof Config['colors']
@@ -20,7 +21,7 @@ export type Part = {
 }
 export type Fonts = [Font, Font]
 
-// Sample the two Roboto subsets in the same local XY plane.
+// Sample the selected Latin and Cyrillic subsets in the same local XY plane.
 function outlines(
   text: string,
   fonts: Fonts,
@@ -30,7 +31,8 @@ function outlines(
   const loops: Vec2[][] = []
   let x = 0
   for (const char of text) {
-    const font = fonts.find((f) => f.hasChar(char))
+    // opentype.js 1.3.4 reports hasChar=true even for glyph 0 (.notdef).
+    const font = fonts.find((f) => f.charToGlyph(char).index > 0)
     if (!font) throw Error('text')
     const glyph = font.charToGlyph(char)
     let line: Vec2[] = []
@@ -130,16 +132,31 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
             : 11
     const profile = arch(c, travel, top)
     let grip = keep(new M(new w.Mesh(profile.mesh)))
-    for (const cutter of pockets(grip, c, profile.legs, profile.window)) {
-      grip = sub(grip, keep(new M(new w.Mesh(cutter))))
-    }
+    const relief = pockets(grip, c, profile.legs, profile.window).map(
+      (cutter) => keep(new M(new w.Mesh(cutter))),
+    )
+    if (relief.length) grip = sub(grip, add(...relief))
     const opening = (
       solid: Manifold,
       a: Vec2,
       b: Vec2,
       r: number,
       seat?: number,
-    ) => keep(new M(new w.Mesh(bevelTool(solid, a, b, r, seat))))
+    ) =>
+      keep(
+        new M(
+          new w.Mesh(
+            bevelTool(
+              solid,
+              a,
+              b,
+              r,
+              seat,
+              seat && !c.angle && !c.externalFeet ? Math.sign(a[0]) : 0,
+            ),
+          ),
+        ),
+      )
     if (c.slots) {
       const paths = [
         ...windows(c, top),
@@ -148,7 +165,8 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
       const cutters: Manifold[] = []
       if (profile.window) {
         const [[x, h], [end, k]] = profile.window
-        if (!c.sensor && c.style === 'hybrid')
+        if (c.style === 'cnc') paths.push(...sportCells([x, h], [end, k]))
+        else if (!c.sensor && c.style === 'hybrid')
           paths.push(...lobes([x, h], [end, k]))
         else
           for (const s of [-1, 1]) {
@@ -162,6 +180,7 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
           contour[0],
           simple ? 1 : 2,
           undefined,
+          0,
           { contour, triangulate: w.triangulate },
         )
         cutters.push(keep(new M(new w.Mesh(tool))))
@@ -298,24 +317,16 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
       )
         throw Error('bolt')
     }
-    for (const zone of zones) {
-      const { mode, text } = c.labels[zone]
-      if (!text.trim()) continue
-      const upper = zone === 'top',
-        side = zone === 'left' ? -1 : 1
-      const face = keep(
-        w.CrossSection.evenOdd(
-          outlines(
-            text.trim(),
-            fonts,
-            upper ? 70 : 18,
-            upper ? 11 : c.angle ? 5 : 6,
-          ),
-        ),
+    const { mode, text } = c.labels.top
+    if (text.trim()) {
+      // Remove sub-micron contour segments before extrusion and float32 conversion.
+      const outline = keep(
+        w.CrossSection.nonZero(outlines(text.trim(), fonts, 70, 11)),
       )
+      const face = keep(outline.simplify(0.001))
       function stamp(delta: number, start: number, depth: number) {
         const profile = delta ? keep(face.offset(delta, 'Round', 2, 16)) : face
-        if (upper && crown(c, 0) > 0) {
+        if (crown(c, 0) > 0) {
           // Clip the lettering against a strip sampled on the same roof as
           // the loft. This keeps both inlay depth and relief constant in Z.
           const n = simple ? 96 : 72
@@ -349,37 +360,17 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
           return spin(keep(letters.intersect(band)))
         }
         const solid = keep(profile.extrude(depth))
-        if (upper) return spin(keep(solid.translate([0, 0, top + start])))
-        // Side marks stay below the recessed bolt channel.
-        return keep(
-          keep(solid.rotate([90, 0, 0])).translate([
-            side *
-              (c.spacing / 2 -
-                (c.angle
-                  ? c.externalFeet
-                    ? 12 + travel
-                    : 0
-                  : c.externalFeet
-                    ? simple
-                      ? 6
-                      : 9 + travel
-                    : 3)),
-            -halfWidth - start,
-            c.angle ? 3.5 : simple ? 5 : 5.5,
-          ]),
-        )
+        return spin(keep(solid.translate([0, 0, top + start])))
       }
-      const rounded = !upper && ergo && !c.sensor
-      if (mode === 'raised')
-        body = add(body, stamp(0, rounded ? -4 : -0.5, rounded ? 5 : 1.5))
+      if (mode === 'raised') body = add(body, stamp(0, -0.5, 1.5))
       else {
-        const depth = rounded ? 4 : 1.5
+        const depth = 1.5
         body = sub(body, stamp(mode === 'inlay' ? 0.15 : 0, -depth, depth + 1))
         if (mode === 'inlay')
-          stamp(0, -depth + 0.15, depth - 0.15)
+          keep(stamp(0, -depth + 0.15, depth - 0.15).simplify(0.0002))
             .decompose()
             .map(keep)
-            .forEach((piece, i) => take(zone + '-' + i, 'ink', piece))
+            .forEach((piece, i) => take('top-' + i, 'ink', piece))
       }
     }
     // Collapse near-collinear slivers along the cut contours before float32 export.

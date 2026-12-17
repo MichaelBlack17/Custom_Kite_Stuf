@@ -15,8 +15,9 @@ import {
   parseConfig,
   selectBoard,
   validate,
-  zones,
   modes,
+  typefaces,
+  type Typeface,
   Latest,
   type Config,
   type Board,
@@ -29,6 +30,7 @@ import { Viewer } from './Viewer'
 import { download, exportFiles } from './files'
 import type { Part } from './model'
 import './style.css'
+import './fonts.css'
 
 const swatches = [
   '#ff6716',
@@ -151,8 +153,7 @@ export default function App() {
     [dims, measure] = useState(!surf)
   const [dialog, open] = useState(''),
     [message, say] = useState('')
-  const [zone, choose] = useState<(typeof zones)[number]>('top'),
-    [colorKey, target] = useState<keyof Config['colors']>('body')
+  const [colorKey, target] = useState<keyof Config['colors']>('body')
   const photo = useRef<HTMLCanvasElement>(null),
     [palette, paletteSet] = useState<string[]>([])
   const modal = useRef<HTMLDialogElement>(null)
@@ -200,12 +201,12 @@ export default function App() {
         ),
     cnc: perforated
       ? t(
-          'Прямые карманы и восьмигранные окна',
-          'Machined pockets and octagonal windows',
+          'Наклонные соты и гранёные окна',
+          'Slanted honeycomb and faceted openings',
         )
       : t(
-          'Короткие скосы и прямые карманы',
-          'Short chamfers and machined pockets',
+          'Срезанные углы и рельеф из наклонных сот',
+          'Clipped corners and recessed honeycomb',
         ),
     hybrid: perforated
       ? t('Пологий свод и диагональные перемычки', 'Low arch and diagonal ribs')
@@ -228,7 +229,7 @@ export default function App() {
     [brand, filter] = useState('')
   const results = findBoards(query, brand)
   const board = boards.find((b) => b.id === c.board)
-  const label = c.labels[zone]
+  const label = c.labels.top
   const mm = t('мм', 'mm')
   const names = {
     spacing: t('Межосевое расстояние', 'Bolt spacing'),
@@ -317,7 +318,7 @@ export default function App() {
     update({ colors: { ...c.colors, [colorKey]: color } })
   }
   function mark(delta: Partial<typeof label>) {
-    update({ labels: { ...c.labels, [zone]: { ...label, ...delta } } })
+    update({ labels: { top: { ...label, ...delta } } })
   }
   useEffect(() => {
     document.body.classList.toggle('surf', surf)
@@ -946,17 +947,9 @@ export default function App() {
             </div>
             <details className="section lettering">
               <summary>
-                {t('Надписи', 'Lettering')} <b>{c.labels.top.text}　✎</b>
+                {t('Надпись сверху', 'Top lettering')}{' '}
+                <b>{c.labels.top.text}　✎</b>
               </summary>
-              <Seg
-                items={[
-                  t('Сверху', 'Top'),
-                  t('Слева', 'Left'),
-                  t('Справа', 'Right'),
-                ]}
-                value={zones.indexOf(zone)}
-                change={(i) => choose(zones[i])}
-              />
               <input
                 type="text"
                 maxLength={16}
@@ -964,6 +957,31 @@ export default function App() {
                 value={label.text}
                 onChange={(e) => mark({ text: e.target.value })}
               />
+              <fieldset>
+                <legend>{t('Шрифт', 'Font')}</legend>
+                <div className="font-grid">
+                  {(Object.keys(typefaces) as Typeface[]).map((font) => (
+                    <label key={font}>
+                      <input
+                        type="radio"
+                        name="font"
+                        aria-label={typefaces[font]}
+                        checked={c.font === font}
+                        onChange={() => update({ font })}
+                      />
+                      <span>
+                        <b
+                          aria-hidden="true"
+                          style={{ fontFamily: 'CKS-' + font }}
+                        >
+                          {label.text.trim() || t('Кайт', 'Kite')}
+                        </b>
+                        {typefaces[font]}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <Seg
                 items={[
                   t('Вставка', 'Inlay'),

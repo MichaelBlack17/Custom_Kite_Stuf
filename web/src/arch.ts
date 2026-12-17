@@ -177,7 +177,7 @@ function transverse(c: Config, travel: number, top: number) {
       const old = section[6] ?? corner
       section[8] = old + (13 - old) * t * t * (3 - 2 * t)
     }
-    // Preserve the vertical side lettering area below the transition.
+    // Keep the bottom of the block vertical below the transition.
     const base = angular ? 3 : 5
     for (const t of [0.8, 0.5, 0.2, 0]) {
       const z = 6.5 + 3.5 * t

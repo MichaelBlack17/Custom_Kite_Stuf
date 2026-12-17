@@ -163,7 +163,6 @@ export function resolveBrand(brand: string) {
   const rows = boards.filter((b) => b.brand === brand)
   return rows.length === 1 ? rows[0] : undefined
 }
-export const zones = ['top', 'left', 'right'] as const
 export const modes = ['inlay', 'engrave', 'raised'] as const
 export type Label = { text: string; mode: (typeof modes)[number] }
 export const limits = {
@@ -202,8 +201,16 @@ export function simpleSettings(c: Config) {
   return { gap, diameter, length, externalFeet, slots, hybrid }
 }
 export const styles = ['stealth', 'wave', 'cnc', 'hybrid'] as const
+export const typefaces = {
+  roboto: 'Roboto',
+  russo: 'Russo One',
+  oswald: 'Oswald',
+  slab: 'Roboto Slab',
+} as const
+export type Typeface = keyof typeof typefaces
 export type Config = {
-  version: 6
+  version: 8
+  font: Typeface
   style: 'base' | (typeof styles)[number]
   zProfile: 'smooth' | 'angular'
   sensor: boolean
@@ -223,10 +230,11 @@ export type Config = {
   slots: boolean
   hybrid: boolean
   colors: { body: string; pad: string; ink: string }
-  labels: Record<(typeof zones)[number], Label>
+  labels: { top: Label }
 }
 export const initial: Config = {
-  version: 6,
+  version: 8,
+  font: 'roboto',
   style: 'base',
   zProfile: 'smooth',
   sensor: false,
@@ -248,8 +256,6 @@ export const initial: Config = {
   colors: { body: '#ff6716', pad: '#182638', ink: '#fff5da' },
   labels: {
     top: { text: 'CKS', mode: 'inlay' },
-    left: { text: '', mode: 'raised' },
-    right: { text: '', mode: 'raised' },
   },
 }
 export function selectBoard(id: string): Partial<Config> {
@@ -267,7 +273,9 @@ export function selectBoard(id: string): Partial<Config> {
 export function validate(c: Config) {
   if (
     !c ||
-    c.version !== 6 ||
+    c.version !== 8 ||
+    typeof c.font !== 'string' ||
+    !Object.prototype.hasOwnProperty.call(typefaces, c.font) ||
     (c.style !== 'base' && !styles.includes(c.style)) ||
     !['smooth', 'angular'].includes(c.zProfile) ||
     typeof c.sensor !== 'boolean' ||
@@ -301,8 +309,8 @@ export function validate(c: Config) {
       !/^#[a-f0-9]{6}$/i.test(c.colors[key])
     )
       return 'version'
-  for (const z of zones) {
-    const l = c.labels?.[z]
+  {
+    const l = c.labels?.top
     if (
       !l ||
       typeof l.text !== 'string' ||
@@ -345,6 +353,11 @@ export function parseConfig(raw: string): Config {
     c.version = 6
     if (c.style === 'sport') c.style = 'wave'
   }
+  if (c?.version === 6) c.version = 7
+  if (c?.version === 7) {
+    c.version = 8
+    c.font = 'roboto'
+  }
   const error = validate(c)
   if (error) throw Error(error)
   // Only retain known keys when importing untrusted documents.
@@ -353,9 +366,9 @@ export function parseConfig(raw: string): Config {
     Object.assign(result, { [key]: c[key] })
   const { body, pad, ink } = result.colors
   result.colors = { body, pad, ink }
-  result.labels = Object.fromEntries(
-    zones.map((z) => [z, { text: c.labels[z].text, mode: c.labels[z].mode }]),
-  ) as Config['labels']
+  // Legacy side labels must not reappear in saved projects.
+  const { text, mode } = c.labels.top
+  result.labels = { top: { text, mode } }
   return result
 }
 export class Latest {

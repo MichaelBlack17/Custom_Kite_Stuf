@@ -1,0 +1,120 @@
+@font-face {
+  font-family: 'CKS-roboto';
+  src: url('@fontsource/roboto/files/roboto-latin-700-normal.woff')
+    format('woff');
+  unicode-range: U+0000-024F;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CKS-roboto';
+  src: url('@fontsource/roboto/files/roboto-cyrillic-700-normal.woff')
+    format('woff');
+  unicode-range: U+0400-04FF;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CKS-russo';
+  src: url('@fontsource/russo-one/files/russo-one-latin-400-normal.woff')
+    format('woff');
+  unicode-range: U+0000-024F;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CKS-russo';
+  src: url('@fontsource/russo-one/files/russo-one-cyrillic-400-normal.woff')
+    format('woff');
+  unicode-range: U+0400-04FF;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CKS-oswald';
+  src: url('@fontsource/oswald/files/oswald-latin-700-normal.woff')
+    format('woff');
+  unicode-range: U+0000-024F;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CKS-oswald';
+  src: url('@fontsource/oswald/files/oswald-cyrillic-700-normal.woff')
+    format('woff');
+  unicode-range: U+0400-04FF;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CKS-slab';
+  src: url('@fontsource/roboto-slab/files/roboto-slab-latin-700-normal.woff')
+    format('woff');
+  unicode-range: U+0000-024F;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CKS-slab';
+  src: url('@fontsource/roboto-slab/files/roboto-slab-cyrillic-700-normal.woff')
+    format('woff');
+  unicode-range: U+0400-04FF;
+  font-display: swap;
+}
+
+.lettering fieldset {
+  margin: 0 0 12px;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.lettering legend {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 0 0 6px;
+}
+.font-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.font-grid label {
+  position: relative;
+  cursor: pointer;
+  margin: 0;
+  display: block;
+}
+.font-grid input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.font-grid span {
+  display: block;
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  border-radius: var(--corner);
+  text-align: center;
+  font:
+    12px/1.5 'Segoe UI',
+    sans-serif;
+  color: var(--muted);
+}
+.font-grid b {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 21px;
+  font-weight: normal;
+  color: var(--fg);
+}
+.font-grid label:hover span {
+  border-color: var(--primary);
+}
+.font-grid input:checked + span {
+  border-color: var(--primary);
+  background: var(--active);
+  color: var(--primary);
+}
+.font-grid input:focus-visible + span {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}

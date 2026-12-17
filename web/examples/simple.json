@@ -1,5 +1,6 @@
 {
-  "version": 6,
+  "version": 8,
+  "font": "roboto",
   "style": "base",
   "zProfile": "smooth",
   "sensor": false,
@@ -27,14 +28,6 @@
     "top": {
       "text": "",
       "mode": "engrave"
-    },
-    "left": {
-      "text": "",
-      "mode": "raised"
-    },
-    "right": {
-      "text": "",
-      "mode": "raised"
     }
   }
 }
