@@ -172,6 +172,30 @@ try {
     await ready()
     const gap = l('input[aria-label="Просвет под ручкой"]')
     assert.equal(await gap.inputValue(), '26')
+    // Pause just one build and inject a deterministic invalid mesh response.
+    await page.evaluate(() => {
+      const send = Worker.prototype.postMessage
+      Worker.prototype.postMessage = function (data, ...args) {
+        if (data.config?.gap !== 31) return send.call(this, data, ...args)
+        Worker.prototype.postMessage = send
+        window.releaseFailure = () =>
+          this.onmessage({
+            data: {
+              id: data.id,
+              key: data.key,
+              error: 'selfIntersection:body',
+            },
+          })
+      }
+    })
+    await gap.fill('31')
+    await page.waitForFunction(() => !!window.releaseFailure)
+    assert.ok(await l('.cta').isDisabled())
+    await page.evaluate(() => window.releaseFailure())
+    await l('.notice').filter({ hasText: 'Самопересечение' }).waitFor()
+    assert.ok(await l('.cta').isDisabled())
+    await gap.fill('26')
+    await ready()
     await page.waitForTimeout(200)
     await page.screenshot({ path: 'test-output/simple-' + width + '.png' })
     await l('.cta').click()

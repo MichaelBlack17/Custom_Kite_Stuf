@@ -238,7 +238,11 @@ export default function App() {
       'Open edge or inconsistent faces',
     ),
     volume: t('Неположительный объём', 'Non-positive volume'),
-    integrity: t('Нарушена целостность тела STL', 'STL integrity check failed'),
+    selfIntersection: t(
+      'Самопересечение поверхности. Измените размеры или оформление.',
+      'Self-intersecting surface. Adjust dimensions or styling.',
+    ),
+    integrity: t('Нарушена целостность детали', 'Disconnected or invalid part'),
     mesh: t(
       'Ошибка сетки. Измените параметры.',
       'Mesh error. Adjust settings.',

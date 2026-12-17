@@ -1,3 +1,4 @@
+import { selfIntersects } from './intersections.ts'
 import type { Manifold } from 'manifold-3d'
 import type { Part } from './model.ts'
 
@@ -27,7 +28,8 @@ export function partLabel(name: string, en: boolean) {
 }
 
 // Validate the same float32 coordinates that reach the slicer.
-export function checkMesh({ name, vertices: v, triangles: t }: Part) {
+export function checkMesh(part: Part) {
+  const { name, vertices: v, triangles: t } = part
   function fail(code: string): never {
     throw Error(code + ':' + name)
   }
@@ -35,6 +37,14 @@ export function checkMesh({ name, vertices: v, triangles: t }: Part) {
     fail('mesh')
   const n = v.length / 3,
     edges = new Map<number, number>()
+  const parent = Uint32Array.from({ length: n }, (_, i) => i)
+  function root(i: number) {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]]
+      i = parent[i]
+    }
+    return i
+  }
   let volume = 0
   for (let i = 0; i < t.length; i += 3) {
     const a = 3 * t[i],
@@ -56,6 +66,7 @@ export function checkMesh({ name, vertices: v, triangles: t }: Part) {
       const p = t[i + j],
         q = t[i + ((j + 1) % 3)]
       const key = Math.min(p, q) * n + Math.max(p, q)
+      parent[root(p)] = root(q)
       const prev = edges.get(key),
         dir = p < q ? 1 : -1
       if (prev !== undefined && prev !== -dir) fail('edge')
@@ -64,6 +75,9 @@ export function checkMesh({ name, vertices: v, triangles: t }: Part) {
   }
   for (const dir of edges.values()) if (dir) fail('edge')
   if (!(volume > 0)) fail('volume')
+  if (selfIntersects(part)) fail('selfIntersection')
+  const first = root(t[0])
+  for (const i of t) if (root(i) !== first) fail('integrity')
 }
 
 // A shared surface is allowed. Only a positive interference above 1e-5 mm³ fails.

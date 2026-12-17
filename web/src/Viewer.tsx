@@ -118,7 +118,7 @@ function setup(el: HTMLDivElement) {
         g.setAttribute('position', new T.BufferAttribute(p.vertices, 3))
         g.setIndex(new T.BufferAttribute(p.triangles, 1))
         const mesh = new T.Mesh(
-          toCreasedNormals(g, Math.PI / 5),
+          toCreasedNormals(g, Math.PI / 10),
           new T.MeshStandardMaterial({ roughness: 0.5 }),
         )
         // Share triangle positions with the shaded surface. The overlay follows

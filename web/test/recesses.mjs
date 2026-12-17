@@ -109,23 +109,10 @@ function checkRim(points, c, side) {
       ) < 0.0001,
   )
   assert.ok(floor.length >= 40, 'bore shifted')
-  let start = Infinity
-  if (!c.externalFeet && !c.angle) {
-    for (const [x, y, z] of local)
-      if (
-        z > seat + 0.001 &&
-        Math.abs(x - halfTravel - radius) < 0.0001 &&
-        Math.abs(y) < 0.0001
-      )
-        start = Math.min(start, z)
-    assert.ok(Number.isFinite(start), 'missing chamfer')
-  }
   const rim = []
   for (const [dx, y, z] of local) {
-    if (z <= seat + 0.001 || (z <= start + 0.001 && Number.isFinite(start)))
-      continue
-    const shift = Math.min(radius, Math.max(0, z - start))
-    const x = Math.max(0, dx - halfTravel - shift, -dx - halfTravel)
+    if (z <= seat + 0.001) continue
+    const x = Math.max(0, Math.abs(dx) - halfTravel)
     if (x > radius + 0.001 || Math.abs(y) > radius + 0.001) continue
     // Distance to a face of the 48-sided cutter, including intersections between samples.
     const step = Math.PI / 24

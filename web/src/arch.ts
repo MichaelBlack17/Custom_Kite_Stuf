@@ -2,7 +2,7 @@ import { simpleLength, type Config } from './config.ts'
 
 // Sections run from the left foot to the right foot in the XZ plane.
 // Each section joins the outside and inside outlines with rounded edges.
-type Section = [
+export type Section = [
   outerX: number,
   outerZ: number,
   innerX: number,
@@ -166,15 +166,55 @@ function transverse(c: Config, travel: number, top: number) {
       section[8] = old + (13 - old) * t * t * (3 - 2 * t)
     }
     // Preserve the vertical side lettering area below the transition.
-    half.push([15, 6.5, -15, 6.5, footDepth, reach, angular ? 3 : 5])
+    const base = angular ? 3 : 5
+    for (const t of [0.8, 0.5, 0.2, 0]) {
+      const z = 6.5 + 3.5 * t
+      half.push([
+        15,
+        z,
+        -15,
+        z,
+        footDepth,
+        reach,
+        base,
+        0,
+        base + (13 - base) * t * t * (3 - 2 * t),
+      ])
+    }
   }
   half.push([15, 0, -15, 0, footDepth, reach, angular ? 3 : 5])
-  return loft(
-    half.reverse(),
-    angular ? 1 : c.externalFeet ? 8 : 16,
-    corner,
-    c.style,
-  )
+  return {
+    window: undefined,
+    legs: half.slice(),
+    mesh: loft(
+      (angular ? bevelElbows(half) : half).reverse(),
+      angular ? 1 : c.externalFeet ? 8 : 16,
+      corner,
+      false,
+    ),
+  }
+}
+
+// Set back each side of the three breaks between grip and Z strut.
+// Interpolate whole sections so both rails stay paired on the skew elbow.
+function bevelElbows(half: Section[]) {
+  const first = half.findIndex((s) => s[5]! > 0) - 1
+  return half.flatMap((s, i): Section[] => {
+    if (i < first || i > first + 2) return [s]
+    return [half[i - 1], half[i + 1]].map((other) => {
+      const distance = Math.hypot(
+        s[0] - other[0],
+        s[1] - other[1],
+        s[5]! - other[5]!,
+      )
+      const t = Math.min(0.25, 0.4 / distance)
+      return Array.from({ length: 9 }, (_, j) => {
+        const a = s[j] ?? (j === 8 ? s[6]! : 0)
+        const b = other[j] ?? (j === 8 ? other[6]! : 0)
+        return a + (b - a) * t
+      }) as Section
+    })
+  })
 }
 
 // Low bridge with 10 mm uprights and seven scallop crests. The grip span
@@ -217,12 +257,16 @@ function simple(c: Config, top: number) {
     const relief = c.fingers ? 2 * (1 - Math.cos((6 * Math.PI * i) / 96)) : 0
     half.push([x, top, x, c.gap + relief, w, 0, corner])
   }
-  return loft(half, angular ? 1 : 6, corner, c.style)
+  return {
+    window: undefined,
+    legs: half.slice(),
+    mesh: loft(half, angular ? 1 : 6, corner, c.style === 'sport'),
+  }
 }
 
 export function arch(c: Config, travel: number, top: number) {
-  if (c.handle === 'simple') return { mesh: simple(c, top) }
-  if (c.angle) return { mesh: transverse(c, travel, top) }
+  if (c.handle === 'simple') return simple(c, top)
+  if (c.angle) return transverse(c, travel, top)
   const sport = c.handle === 'sport',
     ergo = c.handle === 'ergo'
   const H = c.spacing / 2,
@@ -342,15 +386,26 @@ export function arch(c: Config, travel: number, top: number) {
     return (rail(0) + rail(2)) / 2
   }
   const window =
-    sport && c.externalFeet && c.slots
-      ? [centre(c.gap * 0.36), centre(c.gap * 0.74)]
+    sport && c.slots
+      ? (() => {
+          const x = H - travel - 17
+          const start = c.externalFeet ? centre(c.gap * 0.36) : x
+          const end = c.externalFeet
+            ? centre(c.gap * 0.74)
+            : x - 2 - Math.max(0, x - L - 10) * 0.1
+          return [
+            [start, c.gap * 0.36],
+            [end, c.gap * 0.74],
+          ] as const
+        })()
       : undefined
   return {
+    legs: half.slice(),
     mesh: loft(
       half,
       cnc || stealth ? 1 : 6,
       gripCorner,
-      c.style,
+      c.style === 'sport',
       face,
       shoulder,
     ),
@@ -361,7 +416,7 @@ function loft(
   half: Section[],
   steps: number,
   defaultRadius: number,
-  style: Config['style'],
+  detail: boolean,
   minOuterHalfFace = 0,
   shoulder = 0,
 ) {
@@ -383,8 +438,7 @@ function loft(
   ]
   const vertices: number[] = [],
     indices: number[] = []
-  const detail = style === 'cnc' || style === 'sport'
-  const stride = 4 * (steps + 1) + (detail ? 14 : 0)
+  const stride = 4 * (steps === 1 ? 4 : steps + 1) + (detail ? 14 : 0)
   for (const [
     x,
     z,
@@ -416,34 +470,49 @@ function loft(
           : outerLeg && minOuterHalfFace
             ? Math.min(innerRadius, width - minOuterHalfFace)
             : innerRadius
-      for (let i = 0; i <= steps; i++) {
-        const theta = ((q + i / steps) * Math.PI) / 2
-        const across =
-          (q === 0 || q === 3 ? len - radius : radius) +
-          radius * Math.cos(theta)
-        const y = (q < 2 ? 1 : -1) * (width - radius) + radius * Math.sin(theta)
-        point(across, y)
-      }
+      if (steps === 1) {
+        // Break both edges of the large diagonal facet, leaving the
+        // central face flat. Limit the setback on narrow lands.
+        const b = Math.min(
+          0.4,
+          (len / 2 - radius) * 0.35,
+          (width - radius) * 0.45,
+        )
+        const d = b * Math.SQRT1_2
+        const sx = q === 0 || q === 3 ? 1 : -1,
+          sy = q < 2 ? 1 : -1
+        const facet = [
+          [radius, -b],
+          [radius - d, d],
+          [d, radius - d],
+          [-b, radius],
+        ]
+        if (q % 2) facet.reverse()
+        for (const [a, h] of facet)
+          point(
+            (sx > 0 ? len : 0) + sx * (a - radius),
+            sy * (width - radius + h),
+          )
+      } else
+        for (let i = 0; i <= steps; i++) {
+          const theta = ((q + i / steps) * Math.PI) / 2
+          const across =
+            (q === 0 || q === 3 ? len - radius : radius) +
+            radius * Math.cos(theta)
+          const y =
+            (q < 2 ? 1 : -1) * (width - radius) + radius * Math.sin(theta)
+          point(across, y)
+        }
       if (detail && (q === 0 || q === 2)) {
         // Recesses run on the broad faces, not across the printed grip or feet.
         const sign = q === 0 ? 1 : -1
         const wave = Math.sin(Math.PI * t)
-        const cut =
-          style === 'cnc'
-            ? Math.min(1, Math.max(0, (0.36 - Math.abs(t - 0.52)) * 18))
-            : wave * wave
-        const middle =
-          style === 'cnc' ? 0.5 : 0.5 + 0.15 * Math.sin(2 * Math.PI * t)
-        const span =
-          style === 'cnc' ? 0.09 + 0.18 * Math.sqrt(cut) : 0.13 + 0.16 * wave
+        const cut = wave * wave
+        const middle = 0.5 + 0.15 * Math.sin(2 * Math.PI * t)
+        const span = 0.13 + 0.16 * wave
         for (let j = -3; j <= 3; j++) {
           const ratio = middle - (sign * span * j) / 3
-          const depth =
-            style === 'cnc'
-              ? Math.abs(j) < 3
-                ? 2.1
-                : 0
-              : (2.5 * (1 + Math.cos((Math.PI * j) / 3))) / 2
+          const depth = (2.5 * (1 + Math.cos((Math.PI * j) / 3))) / 2
           const inner = sign * offset > 0 ? trailingRadius : innerRadius
           const outer = q === 0 ? radius : innerRadius
           point(

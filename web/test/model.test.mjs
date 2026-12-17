@@ -1,3 +1,4 @@
+import { arch } from '../src/arch.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -439,3 +440,128 @@ test('Stealth screw recess has no secondary peaks on either side of each foot', 
       }
     }
 })
+
+test('exposed round counterbores have a bevel above an unchanged screw seat', () => {
+  const c = {
+    ...initial,
+    handle: 'classic',
+    externalFeet: true,
+    mount: 'round',
+    spacing: 180,
+  }
+  const { points } = inspect(stl(generate(w, c, fonts).at(-1)))
+  for (const side of [-1, 1]) {
+    const rim = points.filter(([x, y]) => Math.abs(y) < 0.0001 && side * x > 97)
+    const has = (radius, height) =>
+      rim.some(
+        ([x, , z]) =>
+          Math.abs(side * x - 90 - radius) < 0.001 &&
+          Math.abs(z - height) < 0.001,
+      )
+    assert.ok(has(7.5, 6), 'seat')
+    assert.ok(has(7.5, 10.6), 'start of chamfer')
+    assert.ok(
+      rim.some(
+        ([x, , z]) =>
+          side * x > 97.8 && side * x < 97.91 && Math.abs(z - 11) < 0.001,
+      ),
+      'flared opening',
+    )
+  }
+})
+
+for (const [handle, style] of [
+  ['classic', 'cnc'],
+  ['z', 'cnc'],
+  ['z', 'sport'],
+])
+  test(
+    handle +
+      ' / ' +
+      style +
+      ' pockets keep parallel rims on both finished struts',
+    () => {
+      const c = {
+        ...initial,
+        handle,
+        style,
+        angle: handle === 'z' ? 90 : 0,
+        slots: false,
+        fingers: false,
+        hybrid: false,
+        sensor: false,
+        mount: 'round',
+        externalFeet: false,
+      }
+      const profile = arch(c, 0, c.gap + c.diameter - 3)
+      const body = generate(w, c, fonts).at(-1)
+      const blank = new w.Manifold(new w.Mesh(profile.mesh))
+      const finished = new w.Manifold(
+        new w.Mesh({
+          numProp: 3,
+          vertProperties: body.vertices,
+          triVerts: body.triangles,
+        }),
+      )
+      const plus = (a, b, t) => a.map((x, i) => x + t * b[i])
+      const unit = (a) => a.map((x) => x / Math.hypot(...a))
+      const cross = ([x, y, z], [a, b, c]) => [
+        y * c - z * b,
+        z * a - x * c,
+        x * b - y * a,
+      ]
+      try {
+        for (const side of [-1, 1])
+          for (const face of [-1, 1]) {
+            const rail = profile.legs
+              .filter((s) => s[7] > 0 && s[7] < 1)
+              .sort((a, b) => a[7] - b[7])
+            const at = (t) =>
+              rail.reduce((a, b) =>
+                Math.abs(a[7] - t) < Math.abs(b[7] - t) ? a : b,
+              )
+            const center = ([x, z, u, v, w, y]) => [
+              (x + u) / 2,
+              y + face * w,
+              (z + v) / 2,
+            ]
+            const t = style === 'sport' ? 0.32 : 0.25
+            const a = center(at(t)),
+              b = center(at(1 - t))
+            const [x, z, r, h] = at(0.5)
+            const u = unit(plus(b, a, -1)),
+              n = unit(cross(u, [x - r, 0, z - h])),
+              v = cross(n, u)
+            for (const s of [0.2, 0.5, 0.8]) {
+              const axis = plus(a, plus(b, a, -1), s)
+              function depth(offset) {
+                const point = (d) => {
+                  const [x, y, z] = plus(plus(axis, v, offset), n, face * d)
+                  return [x * side, c.angle ? y * side : y, z]
+                }
+                const spin = ([x, y, z]) => (c.angle ? [-y, x, z] : [x, y, z])
+                const from = point(8),
+                  to = point(-8)
+                return (
+                  16 *
+                  (finished.rayCast(spin(from), spin(to))[0].distance -
+                    blank.rayCast(from, to)[0].distance)
+                )
+              }
+              assert.ok(depth(0) > 1.3, 'floor')
+              const radius = style === 'sport' ? 3.2 : c.angle ? 3.6 : 4
+              for (const sign of [-1, 1]) {
+                assert.ok(depth(sign * (radius - 0.3)) > 0.3, 'inside rim')
+                assert.ok(
+                  Math.abs(depth(sign * (radius + 0.7))) < 0.01,
+                  'outside rim',
+                )
+              }
+            }
+          }
+      } finally {
+        finished.delete()
+        blank.delete()
+      }
+    },
+  )

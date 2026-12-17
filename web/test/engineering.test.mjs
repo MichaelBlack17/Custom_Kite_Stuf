@@ -53,3 +53,37 @@ test('touching parts pass, volumetric conflict identifies both components', () =
     c.delete()
   }
 })
+
+function combined(offset) {
+  const a = sample(),
+    b = sample()
+  return {
+    ...a,
+    vertices: new Float32Array([
+      ...a.vertices,
+      ...b.vertices.map((x, i) => x + offset[i % 3]),
+    ]),
+    triangles: new Uint32Array([
+      ...a.triangles,
+      ...b.triangles.map((i) => i + a.vertices.length / 3),
+    ]),
+  }
+}
+test('closed shells with crossing or coplanar faces fail before either download', () => {
+  for (const offset of [
+    [2, 3, 4],
+    [10, 0, 0],
+    [0, 0, 0],
+  ]) {
+    const part = combined(offset)
+    assert.throws(() => checkMesh(part), /selfIntersection:body/)
+    for (const format of ['stl', '3mf'])
+      assert.throws(
+        () => exportFiles([part], initial.colors, format),
+        /selfIntersection:body/,
+      )
+  }
+})
+test('disconnected shells are rejected before the preview is accepted', () => {
+  assert.throws(() => checkMesh(combined([11, 0, 0])), /integrity:body/)
+})

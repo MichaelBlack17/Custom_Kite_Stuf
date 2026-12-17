@@ -1,3 +1,5 @@
+import { pockets } from './pockets.ts'
+import { bevelTool } from './bevel.ts'
 import type { ManifoldToplevel, Manifold, Vec2 } from 'manifold-3d'
 import type { Font } from 'opentype.js'
 import { checkMesh, checkPair } from './diagnostics.ts'
@@ -127,26 +129,25 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
             : 11
     const profile = arch(c, travel, top)
     let grip = keep(new M(new w.Mesh(profile.mesh)))
-    const through = (x: number, h: number, radius: number) =>
-      keep(keep(cyl(x, h, -25, radius, 50)).rotate([90, 0, 0]))
+    for (const cutter of pockets(grip, c, profile.legs, profile.window)) {
+      grip = sub(grip, keep(new M(new w.Mesh(cutter))))
+    }
+    const opening = (
+      solid: Manifold,
+      a: Vec2,
+      b: Vec2,
+      r: number,
+      seat?: number,
+    ) => keep(new M(new w.Mesh(bevelTool(solid, a, b, r, seat))))
     if (c.slots) {
-      if (c.handle === 'sport') {
-        // Keep the windows on the inside of the recessed bolt channel.
+      if (profile.window) {
+        const [[x, h], [end, k]] = profile.window
         for (const s of [-1, 1]) {
-          const x = profile.window?.[0] ?? c.spacing / 2 - travel - 17
-          const end =
-            profile.window?.[1] ?? x - 2 - Math.max(0, x - L - 10) * 0.1
-          grip = sub(
-            grip,
-            hull(
-              through(s * x, c.gap * 0.36, 3.8),
-              through(s * end, c.gap * 0.74, 3.8),
-            ),
-          )
+          grip = sub(grip, opening(grip, [s * x, h], [s * end, k], 3.8))
         }
       } else if (!c.sensor) {
         const radius = simple ? 1.15 : 2.7
-        grip = sub(grip, hull(through(-22, z, radius), through(22, z, radius)))
+        grip = sub(grip, opening(grip, [-22, z], [22, z], radius))
       }
     }
 
@@ -208,12 +209,32 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
       // 50 x 18 mm opening, 21 mm behind the lid seat, 5 mm back wall.
       grip = sub(grip, rounded(50, 18, -16, 25.5, 2))
       grip = sub(grip, rounded(70.4, 21.4, -16, 4.5, 3.2))
-      let cover = rounded(70, 21, -14.5, 2.8, 3)
+      grip = sub(
+        grip,
+        hull(
+          rounded(71.4, 22.4, -15, 0.4, 3.7),
+          rounded(70.4, 21.4, -14.1, 0.2, 3.2),
+        ),
+      )
+      let cover = hull(
+        rounded(69.2, 20.2, -14.5, 0.4, 2.6),
+        rounded(70, 21, -14.1, 2.4, 3),
+      )
       for (const x of [-30, 30]) {
-        cover = sub(cover, drill(x, center, -16, 1.7, 6))
+        cover = sub(
+          cover,
+          hull(
+            drill(x, center, -15, 2.1, 0.5),
+            drill(x, center, -14.1, 1.7, 4),
+          ),
+        )
         grip = sub(grip, drill(x, center, -13, 1.25, 9.5))
       }
       take('sensor-cover', 'ink', spin(cover))
+    }
+    // Trim only exposed upper rims. The bottom stays flush with the board.
+    function footRound(x: number, y: number, r: number, h: number) {
+      return hull(cyl(x, y, 0, r, h - 0.4), cyl(x, y, h - 0.4, r - 0.4, 0.4))
     }
     let body = spin(grip)
     for (const s of [-1, 1]) {
@@ -222,12 +243,17 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
         const corners: Manifold[] = []
         for (const x of [-15 - travel, 5 + travel])
           for (const y of [-1, 1])
-            corners.push(cyl(hole + s * x, y * (halfWidth - 5), 0, 5, 10))
+            corners.push(footRound(hole + s * x, y * (halfWidth - 5), 5, 10))
         body = add(body, keep(M.hull(corners)))
       } else if (c.externalFeet) {
         const foot = hull(
-          cyl(hole - s * (travel + (c.angle ? 26 : 18)), 0, 0, halfWidth, 11),
-          cyl(hole + s * travel, 0, 0, halfWidth, 11),
+          footRound(
+            hole - s * (travel + (c.angle ? 26 : 18)),
+            0,
+            halfWidth,
+            11,
+          ),
+          footRound(hole + s * travel, 0, halfWidth, 11),
         )
         body = add(body, foot)
       }
@@ -240,32 +266,10 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
       const seat = simple ? 5 : c.externalFeet ? 6 : c.angle ? 9 : 11
       const clearance = simple ? Math.max(6.5, c.bore / 2 + 2.5) : 7.5
       body = sub(body, channel(c.bore / 2, -1, seat + 2))
-      body = sub(body, channel(clearance, seat, 165))
-      if (!simple && !c.angle && !c.externalFeet) {
-        // At the outermost generator of the counterbore, find where
-        // the wall exits the sloping leg. Sweep the mouth out at 45°
-        // starting 2 mm lower, without cutting the screw seat.
-        const x = hole + s * travel
-        const v = body.getMesh().vertProperties
-        let lip = Infinity
-        for (let i = 0; i < v.length; i += 3) {
-          if (
-            Math.abs(v[i] - x - s * clearance) < 0.0001 &&
-            Math.abs(v[i + 1]) < 0.0001 &&
-            v[i + 2] > seat + 0.001
-          )
-            lip = Math.min(lip, v[i + 2])
-        }
-        if (!isFinite(lip)) throw Error('bolt')
-        const start = Math.max(seat + 1, lip - 2)
-        body = sub(
-          body,
-          hull(
-            cyl(x, 0, start, clearance, 1),
-            cyl(x + s * clearance, 0, start + clearance, clearance, 150),
-          ),
-        )
-      }
+      body = sub(
+        body,
+        opening(body, [hole - travel, 0], [hole + travel, 0], clearance, seat),
+      )
       if (
         keep(
           body.intersect(channel(clearance - 0.5, seat + 0.01, 165)),
@@ -324,9 +328,17 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
             .forEach((piece, i) => take(zone + '-' + i, 'ink', piece))
       }
     }
-    // Collapse near-collinear slivers at the curved Ergo mouth before float32 export.
-    if (ergo && !c.externalFeet) body = keep(body.simplify(0.0002))
+    // Collapse near-collinear slivers along the cut contours before float32 export.
+    body = keep(body.simplify(0.0002))
     take('body', 'body', body)
+    if (c.handle === 'sport') {
+      // Restore the two printing planes after simplification. Leave raised
+      // lettering and any geometry outside float32 rounding distance intact.
+      const v = parts[parts.length - 1].vertices
+      for (let i = 1; i < v.length; i += 3)
+        if (Math.abs(Math.abs(v[i]) - halfWidth) < 0.000005)
+          v[i] = Math.sign(v[i]) * halfWidth
+    }
     parts.forEach(checkMesh)
     return parts
   } finally {

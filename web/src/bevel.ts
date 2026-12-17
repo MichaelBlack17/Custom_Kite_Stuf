@@ -1,0 +1,78 @@
+import type { Manifold, Vec2, Vec3 } from 'manifold-3d'
+
+// Counterbores run along +Z. The lightening slots run through both faces
+// in the local grip frame (X, Z, -Y). Use the actual skin at each station.
+export function bevelTool(
+  solid: Manifold,
+  a: Vec2,
+  b: Vec2,
+  r: number,
+  seat?: number,
+) {
+  const window = seat === undefined
+  const width = Math.min(0.4, r * 0.2)
+  const world = (x: number, y: number, d: number): Vec3 =>
+    window ? [x, -d, y] : [x, y, d]
+  const vertices: number[] = [],
+    triangles: number[] = []
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const theta = Math.atan2(b[1] - a[1], b[0] - a[0])
+  const stride = window ? 6 : 4
+  function station(x: number, y: number, t: number) {
+    const dx = Math.cos(t),
+      dy = Math.sin(t)
+    function point(radius: number, z: number) {
+      return world(x + radius * dx, y + radius * dy, z)
+    }
+    function edge(sign: number) {
+      const reach = window ? 40 : 170
+      const hits = solid.rayCast(point(r, sign * reach), point(r, 0))
+      const outside = solid.rayCast(
+        point(r + width, sign * reach),
+        point(r + width, 0),
+      )
+      if (!hits.length || !outside.length) throw Error('mesh:body')
+      const h = reach * (1 - hits[0].distance)
+      const k = reach * (1 - outside[0].distance)
+      const start = Math.min(h, k) - width
+      if (start <= (seat ?? 0) + 0.05) throw Error('bolt')
+      return [
+        point(r, sign * start),
+        point(r + width, sign * (k + 0.08)),
+        point(r + width, sign * reach),
+      ]
+    }
+    const bottom = window ? edge(-1).reverse() : [point(r, seat!)]
+    for (const p of [...bottom, ...edge(1)]) vertices.push(...p)
+  }
+  for (const sign of [1, -1]) {
+    const [start, end] = sign === 1 ? [b, a] : [a, b]
+    const angle = theta + (sign === 1 ? -Math.PI / 2 : Math.PI / 2)
+    for (let j = 0; j < 24; j++) station(...start, angle + (Math.PI * j) / 24)
+    const steps = Math.ceil(length / 1.5)
+    for (let j = 0; j < steps; j++)
+      station(
+        start[0] + ((end[0] - start[0]) * j) / steps,
+        start[1] + ((end[1] - start[1]) * j) / steps,
+        angle + Math.PI,
+      )
+  }
+  const count = vertices.length / 3,
+    mid = count
+  for (const d of [seat ?? -40, window ? 40 : 170])
+    vertices.push(...world((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d))
+  for (let i = 0; i < count; i += stride) {
+    const next = (i + stride) % count
+    triangles.push(mid, next, i, mid + 1, i + stride - 1, next + stride - 1)
+    for (let j = 0; j < stride - 1; j++) {
+      const v = i + j,
+        u = next + j
+      triangles.push(v, u, u + 1, v, u + 1, v + 1)
+    }
+  }
+  return {
+    numProp: 3,
+    vertProperties: new Float32Array(vertices),
+    triVerts: new Uint32Array(triangles),
+  }
+}
