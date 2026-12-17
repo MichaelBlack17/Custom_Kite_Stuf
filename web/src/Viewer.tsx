@@ -3,8 +3,7 @@ import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Part } from './model'
-import { partLabel } from './diagnostics'
-import { place, drawDimensions, type Mode, type Face } from './scene'
+import { place, drawDimensions, type Mode } from './scene'
 import type { Config } from './config'
 
 function setup(el: HTMLDivElement) {
@@ -25,10 +24,6 @@ function setup(el: HTMLDivElement) {
   const rim = new T.DirectionalLight(0xe4f6ff, 2)
   rim.position.set(80, 140, 100)
   scene.add(group, sun, rim, new T.HemisphereLight(0xffffff, 0x899aa8, 1.8))
-  const grid = new T.GridHelper(260, 26, 0x3789ba, 0x6694ad)
-  grid.rotation.x = Math.PI / 2
-  grid.visible = false
-  scene.add(grid)
   let mode: Mode = 'assembly',
     spanHint = 0,
     spacing = 0,
@@ -41,8 +36,7 @@ function setup(el: HTMLDivElement) {
   let angle: Config['angle'] = 0
   let zHeight = 0
   function reset() {
-    if (mode === 'bed') camera.position.set(-110, -310, 235)
-    else if (angle === 90) camera.position.set(340, 26, 93)
+    if (angle === 90) camera.position.set(340, 26, 93)
     else camera.position.set(-146, -340, 115)
     camera.zoom = 1
     camera.updateProjectionMatrix()
@@ -109,10 +103,9 @@ function setup(el: HTMLDivElement) {
       gap = clearance
       render()
     },
-    replace(parts: Part[], next: Mode, face: Face) {
+    replace(parts: Part[], next: Mode) {
       const changed = mode !== next
       mode = next
-      grid.visible = mode === 'bed' && parts.length > 0
       clear()
       for (const p of parts) {
         const g = new T.BufferGeometry()
@@ -124,7 +117,7 @@ function setup(el: HTMLDivElement) {
         )
         g.dispose()
         mesh.name = p.material
-        place(mesh, p, mode, face, angle)
+        place(mesh, p, mode, angle)
         group.add(mesh)
       }
       group.position.set(0, 0, 0)
@@ -134,11 +127,8 @@ function setup(el: HTMLDivElement) {
       zHeight = size.z + size.x * 0.14
       if (mode === 'spread')
         zHeight = (size.z + size.y * 0.3 + size.x * 0.16) * 1.13
-      if (mode === 'bed')
-        zHeight = (size.z * 0.85 + size.y * 0.62 + size.x * 0.22) * 1.25
       spanHint = Math.max(40, 1.22 * (size.x + size.y * 0.35))
       zHeight = Math.max(40, zHeight)
-      grid.position.z = group.position.z - 0.05
       resize()
       if (changed) reset()
       return size
@@ -159,7 +149,6 @@ function setup(el: HTMLDivElement) {
       controls.dispose()
       canvas.removeEventListener('webglcontextrestored', render)
       clear()
-      grid.dispose()
       renderer.dispose()
       canvas.remove()
     },
@@ -190,12 +179,7 @@ export function Viewer({
 }) {
   const el = useRef<HTMLDivElement>(null),
     view = useRef<ReturnType<typeof setup> | null>(null)
-  const [selected, select] = useState('body'),
-    [face, turn] = useState<Face>('base'),
-    [size, bounds] = useState('')
-  const current =
-    parts.find((p) => p.name === selected) ??
-    parts.find((p) => p.name === 'body')
+  const [size, bounds] = useState('')
   const [error, setError] = useState(false)
   useEffect(() => {
     try {
@@ -209,20 +193,14 @@ export function Viewer({
     view.current?.orient(angle)
   }, [angle])
   useEffect(() => {
-    bounds(
-      view.current?.replace(
-        mode === 'bed' ? (current ? [current] : []) : parts,
-        mode,
-        face,
-      ) ?? '',
-    )
-  }, [parts, mode, face, current, angle])
+    bounds(view.current?.replace(parts, mode) ?? '')
+  }, [parts, mode, angle])
   useEffect(() => {
     view.current?.measure(dims ? spacing : 0, gap)
   }, [dims, spacing, gap])
   useEffect(() => {
     view.current?.paint(colors)
-  }, [colors, parts, mode, face, current, angle])
+  }, [colors, parts, mode, angle])
   return (
     <>
       <div className="viewport" ref={el}>
@@ -246,7 +224,8 @@ export function Viewer({
         <div className="measurements">
           {dims && (
             <span>
-              ↔ {spacing} · ↕ {gap} · Ø{bore}{' │ '}
+              ↔ {spacing} · ↕ {gap} · Ø{bore}
+              {' │ '}
             </span>
           )}
           {mode === 'spread' ? (
@@ -259,30 +238,6 @@ export function Viewer({
               {size} {en ? 'mm' : 'мм'}
             </span>
           )}
-        </div>
-      )}
-      {ready && mode === 'bed' && (
-        <div className="bedOptions">
-          <select
-            aria-label={en ? 'Part' : 'Деталь'}
-            value={current?.name}
-            onChange={(e) => select(e.target.value)}
-          >
-            {parts.map((p) => (
-              <option key={p.name} value={p.name}>
-                {partLabel(p.name, en)}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label={en ? 'Orientation' : 'Ориентация'}
-            value={face}
-            onChange={(e) => turn(e.target.value as Face)}
-          >
-            <option value="base">{en ? 'Base' : 'Основание'}</option>
-            <option value="side">{en ? 'Side −Y' : 'Бок −Y'}</option>
-            <option value="reverse">{en ? 'Side +Y' : 'Бок +Y'}</option>
-          </select>
         </div>
       )}
       {error && (

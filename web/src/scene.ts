@@ -1,16 +1,8 @@
 import * as T from 'three'
 import type { Part } from './model.ts'
 
-export type Mode = 'assembly' | 'spread' | 'bed'
-export type Face = 'base' | 'side' | 'reverse'
-
-export function place(
-  mesh: T.Object3D,
-  part: Part,
-  mode: Mode,
-  face: Face,
-  angle: number,
-) {
+export type Mode = 'assembly' | 'spread'
+export function place(mesh: T.Object3D, part: Part, mode: Mode, angle: number) {
   if (mode === 'spread') {
     if (part.name === 'pad') mesh.position.z = -31
     else if (part.name === 'sensor-cover') {
@@ -18,11 +10,6 @@ export function place(
       else mesh.position.y = -42
     } else if (part.name.startsWith('top-')) mesh.position.z = 30
     else if (part.name !== 'body') mesh.position.y = -36
-  }
-  if (mode === 'bed') {
-    mesh.rotation.x =
-      face === 'base' ? 0 : face === 'side' ? Math.PI / 2 : -Math.PI / 2
-    mesh.position.z = -new T.Box3().setFromObject(mesh).min.z
   }
 }
 

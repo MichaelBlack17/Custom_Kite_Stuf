@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import {
   boards,
+  brands,
+  catalog,
+  findBoards,
   initial,
   parseConfig,
   selectBoard,
@@ -125,4 +128,32 @@ test('shape styles migrate, round-trip and reject invalid values', () => {
       () => parseConfig(JSON.stringify({ ...initial, style })),
       /version/,
     )
+})
+
+test('real twintips keep model sources, artwork and independent measurements', () => {
+  assert.equal(brands.length, 8)
+  assert.equal(new Set(boards.map((b) => b.id)).size, boards.length)
+  assert.deepEqual(
+    findBoards('f one trax', '').map((b) => b.spacing),
+    [205],
+  )
+  assert.equal(findBoards('Atmos', 'North').length, 2)
+  for (const row of catalog) {
+    assert.ok(
+      row.logo &&
+        row.reference.models.startsWith('https://') &&
+        row.reference.source.startsWith('https://'),
+    )
+    const c = { ...initial, ...selectBoard(row.id) }
+    assert.equal(c.bore, 0)
+    assert.equal(c.spacing, row.brand === 'ROODE' ? 180 : 0)
+    assert.ok(validate(c))
+    const measured = {
+      ...c,
+      spacing: row.spacing + 1,
+      spacingManual: true,
+      bore: 6.5,
+    }
+    assert.deepEqual(parseConfig(JSON.stringify(measured)), measured)
+  }
 })

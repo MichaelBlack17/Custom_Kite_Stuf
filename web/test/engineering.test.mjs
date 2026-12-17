@@ -1,9 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as T from 'three'
 import init from 'manifold-3d'
 import { checkMesh, checkPair } from '../src/diagnostics.ts'
-import { place } from '../src/scene.ts'
 import { exportFiles } from '../src/files.ts'
 import { initial } from '../src/config.ts'
 
@@ -53,22 +51,5 @@ test('touching parts pass, volumetric conflict identifies both components', () =
     a.delete()
     b.delete()
     c.delete()
-  }
-})
-test('three bed orientations rest on Z=0 without changing original coordinates', () => {
-  const p = sample()
-  for (let i = 2; i < p.vertices.length; i += 3) p.vertices[i] += 70
-  const before = p.vertices.slice()
-  for (const face of ['base', 'side', 'reverse']) {
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.BufferAttribute(p.vertices, 3))
-    const mesh = new T.Mesh(g)
-    place(mesh, p, 'bed', face, 0)
-    const box = new T.Box3().setFromObject(mesh)
-    assert.ok(Math.abs(box.min.z) < 1e-8)
-    assert.ok(Math.abs(box.max.z - (face === 'base' ? 30 : 20)) < 1e-8)
-    assert.deepEqual(p.vertices, before)
-    mesh.geometry.dispose()
-    mesh.material.dispose()
   }
 })

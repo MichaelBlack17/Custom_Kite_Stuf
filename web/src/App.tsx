@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   boards,
+  brands,
+  findBoards,
   handles,
   styles,
   slotTravel,
@@ -42,6 +44,7 @@ function Logo({ board }: { board?: Board }) {
   )
   return url ? (
     <img
+      className={board?.reference ? 'brandLogo' : undefined}
       width="40"
       height="23"
       src={url}
@@ -158,10 +161,10 @@ export default function App() {
   const [hideCover, setHideCover] = useState(false)
   const visible = useMemo(
     () =>
-      hideCover && c.sensor && view !== 'bed'
+      hideCover && c.sensor
         ? parts.filter((p) => p.name !== 'sensor-cover')
         : parts,
-    [parts, hideCover, c.sensor, view],
+    [parts, hideCover, c.sensor],
   )
   const t = (ru: string, eng: string) => (en ? eng : ru)
   const title = handles[c.handle]
@@ -199,6 +202,9 @@ export default function App() {
     smooth: t('Плавный', 'Smooth'),
     angular: t('Гранёный', 'Angular'),
   }
+  const [query, search] = useState(''),
+    [brand, filter] = useState('')
+  const results = findBoards(query, brand)
   const board = boards.find((b) => b.id === c.board)
   const label = c.labels[zone]
   const mm = t('мм', 'mm')
@@ -288,6 +294,10 @@ export default function App() {
     document.documentElement.lang = en ? 'en' : 'ru'
   }, [surf, en])
   useEffect(() => {
+    if (dialog === 'boards') {
+      search('')
+      filter('')
+    }
     if (dialog) modal.current?.showModal()
     else modal.current?.close()
     say('')
@@ -315,6 +325,7 @@ export default function App() {
               step="any"
               min={min}
               max={max}
+              aria-invalid={error === k}
               value={c[k] || ''}
               onChange={(e) => edit(e.target.value)}
             />{' '}
@@ -423,10 +434,27 @@ export default function App() {
         {current
           ? (c.spacing || '—') + ' ' + mm
           : b
-            ? b.spacing + ' ' + mm
+            ? (b.reference && !b.reference.manufacturer ? '≈ ' : '') +
+              b.spacing +
+              ' ' +
+              mm
             : ''}
       </small>
     </>
+  )
+  const boardOption = (b: Board) => (
+    <button
+      key={b.id}
+      data-board={b.id}
+      className="board"
+      aria-pressed={c.board === b.id}
+      onClick={() => {
+        update(selectBoard(b.id))
+        open('')
+      }}
+    >
+      {boardName(b)}
+    </button>
   )
   const json = () =>
     download(
@@ -493,34 +521,19 @@ export default function App() {
               </svg>
               <span>{t('Размеры', 'Dimensions')}</span>
             </button>
-            {(['spread', 'bed'] as const).map((m) => {
-              const label =
-                m === 'spread'
-                  ? t('Разнести', 'Explode')
-                  : t('На столе', 'Print bed')
-              return (
-                <button
-                  key={m}
-                  className={m}
-                  disabled={m === 'spread' && visible.length < 2 && view !== m}
-                  aria-label={label}
-                  title={label}
-                  aria-pressed={view === m}
-                  onClick={() => show(view === m ? 'assembly' : m)}
-                >
-                  <svg viewBox="0 0 24 24">
-                    <path
-                      d={
-                        m === 'spread'
-                          ? 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5'
-                          : 'M2 16l10 5 10-5-4-2M2 16l4-2M7 6l5-3 5 3v7l-5 3-5-3zM7 6l5 3 5-3M12 9v7'
-                      }
-                    />
-                  </svg>
-                  <span>{label}</span>
-                </button>
-              )
-            })}
+            <button
+              className="spread"
+              disabled={visible.length < 2 && view !== 'spread'}
+              aria-label={t('Разнести', 'Explode')}
+              title={t('Разнести', 'Explode')}
+              aria-pressed={view === 'spread'}
+              onClick={() => show(view === 'spread' ? 'assembly' : 'spread')}
+            >
+              <svg viewBox="0 0 24 24">
+                <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />
+              </svg>
+              <span>{t('Разнести', 'Explode')}</span>
+            </button>
           </div>
           <Viewer
             angle={c.angle}
@@ -560,6 +573,65 @@ export default function App() {
               <button className="board" onClick={() => open('boards')}>
                 {boardName(board, true)}⌄
               </button>
+              {board?.reference && (
+                <div className="sourceInfo">
+                  <div>
+                    <a
+                      target="_blank"
+                      rel="noreferrer"
+                      href={board.reference.models}
+                    >
+                      {t('Линейка', 'Models')} ↗
+                    </a>{' '}
+                    ·{' '}
+                    <a
+                      target="_blank"
+                      rel="noreferrer"
+                      href={board.reference.source}
+                    >
+                      {board.reference.manufacturer ? 'ROODE FAQ' : 'WOW'} ↗
+                    </a>
+                  </div>
+                  {board.reference.manufacturer ? (
+                    t(
+                      'Для твинтипов ROODE указано 180 мм, резьба M6, глубина 7 мм.',
+                      'ROODE twintips specify 180 mm, M6 thread, 7 mm depth.',
+                    )
+                  ) : (
+                    <>
+                      {t('Ориентир по бренду', 'Brand guide')}
+                      {board.brand === 'North' ? ' (2020+)' : ''} ·{' '}
+                      {board.spacing} {mm}.{' '}
+                      {t(
+                        'Сверьте центры закладных на доске.',
+                        'Check insert centres on your board.',
+                      )}
+                      {!c.spacing && (
+                        <button
+                          className="accent confirmSpacing"
+                          onClick={() =>
+                            update({
+                              spacing: board.spacing,
+                              spacingManual: true,
+                            })
+                          }
+                        >
+                          {t('Замер совпал', 'Measured match')} ·{' '}
+                          {board.spacing} {mm}
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {!c.bore && (
+                    <div>
+                      {t(
+                        'Введите диаметр прохода в ручке по замеру.',
+                        'Enter the measured clearance hole diameter.',
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               <details
                 open={
                   c.board === 'custom' ||
@@ -577,8 +649,14 @@ export default function App() {
                 {number('bore')}
                 <small>
                   {[c.spacingManual, c.boreManual]
-                    .map((m) =>
-                      m ? t('вручную', 'manual') : t('демоданные', 'demo'),
+                    .map((m, i) =>
+                      !(i ? c.bore : c.spacing)
+                        ? '—'
+                        : m
+                          ? t('вручную', 'manual')
+                          : board?.reference
+                            ? t('производитель', 'manufacturer')
+                            : t('демоданные', 'demo'),
                     )
                     .join(' / ')}
                 </small>
@@ -864,26 +942,72 @@ export default function App() {
           </button>
         </div>
         {dialog === 'boards' && (
-          <>
-            <p>
-              {t(
-                'Учебные примеры. Для своей доски укажите замеры в миллиметрах.',
-                'Demo data. Enter measured dimensions in millimeters for your board.',
-              )}
-            </p>
-            {[...boards, undefined].map((b) => (
+          <div className="catalog">
+            <input
+              type="search"
+              aria-label={t('Поиск доски', 'Find board')}
+              placeholder={t('Бренд, модель или год', 'Brand, model or year')}
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+            <div className="makers">
+              {brands.map((b) => (
+                <button
+                  key={b.brand}
+                  aria-pressed={brand === b.brand}
+                  onClick={() => filter(brand === b.brand ? '' : b.brand)}
+                >
+                  <Logo board={b} />
+                  {b.brand}
+                </button>
+              ))}
+            </div>
+            <div className="row">
               <button
-                key={b?.id || 'custom'}
-                className="board"
+                className="accent"
                 onClick={() => {
-                  update(selectBoard(b?.id || 'custom'))
+                  update(selectBoard('custom'))
                   open('')
                 }}
               >
-                {boardName(b)}
+                {t('Свои размеры', 'Custom sizes')}
               </button>
-            ))}
-          </>
+              <button
+                className="accent"
+                onClick={() => {
+                  filter('')
+                  search('')
+                }}
+              >
+                {t('Все модели', 'All models')} · {results.length}
+              </button>
+            </div>
+            <small>
+              {t(
+                '≈ Ориентир по бренду. Сверьте с доской.',
+                '≈ Brand estimate. Check your board.',
+              )}
+            </small>
+            <div className="results" key={brand + ':' + query}>
+              {!results.length && (
+                <p>
+                  {t(
+                    'Нет совпадений. Сбросьте фильтр или введите свои размеры.',
+                    'No matches. Reset filters or use custom sizes.',
+                  )}
+                </p>
+              )}
+              {results.map((b) => boardOption(b))}
+              {!brand && !query && (
+                <details className="examples">
+                  <summary>{t('Учебные примеры', 'Demo boards')}</summary>
+                  {boards
+                    .filter((b) => !b.reference)
+                    .map((b) => boardOption(b))}
+                </details>
+              )}
+            </div>
+          </div>
         )}
         {dialog === 'files' && (
           <>

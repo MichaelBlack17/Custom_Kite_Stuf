@@ -951,8 +951,7 @@ dialog canvas {
 .base-style {
   font-size: 13px;
 }
-.views,
-.bedOptions {
+.views {
   position: absolute;
   z-index: 2;
   right: 4%;
@@ -993,19 +992,6 @@ dialog canvas {
 .views button:disabled {
   opacity: 0.4;
 }
-.bedOptions {
-  top: calc(6% + 56px);
-}
-.bedOptions select {
-  font:
-    600 13px 'Segoe UI',
-    sans-serif;
-  border: none;
-  color: var(--fg);
-  background: var(--tint);
-  padding: 7px;
-  border-radius: 6px;
-}
 .guides {
   position: absolute;
   inset: 0;
@@ -1035,9 +1021,6 @@ dialog canvas {
     monospace;
   bottom: calc(6% + 60px);
 }
-.stage:has(.bedOptions) .viewport {
-  inset: 23% 0 21%;
-}
 .stage:has(.measurements) .viewport {
   bottom: 22%;
 }
@@ -1055,15 +1038,6 @@ dialog canvas {
   .views button {
     padding: 8px;
   }
-  .bedOptions {
-    top: 58px;
-    right: 12px;
-    padding: 2px;
-  }
-  .bedOptions select {
-    padding: 5px;
-    font-size: 12px;
-  }
   .measurements {
     bottom: 47px;
     font-size: 11px;
@@ -1071,12 +1045,107 @@ dialog canvas {
   .stage:has(.measurements) .viewport {
     inset: 19% 0 24%;
   }
-  .stage:has(.bedOptions) .viewport {
-    top: 30%;
-  }
 }
 @media (max-width: 480px) {
   .stage .caption h1 {
     font-size: clamp(20px, 6.9vw, 29px);
+  }
+}
+
+dialog:has(.catalog) {
+  width: min(540px, 95vw);
+  padding: 20px;
+}
+.catalog {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.catalog input {
+  width: 100%;
+  padding: 12px;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+}
+.makers {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.makers button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+}
+.brandLogo {
+  background: white;
+  object-fit: contain;
+  padding: 2px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+.catalog button[aria-pressed='true'],
+.makers button:hover,
+.results .board:hover {
+  background: var(--active);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.results {
+  overflow: auto;
+  max-height: 42dvh;
+  min-height: 110px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.board {
+  text-align: left;
+}
+.board small {
+  white-space: nowrap;
+}
+.results .board {
+  margin: 0 0 6px;
+  padding: 11px 9px;
+  gap: 9px;
+}
+.sourceInfo {
+  background: var(--tint);
+  border-radius: var(--corner);
+  font-size: 13px;
+  padding: 10px;
+  margin-top: 7px;
+  line-height: 1.55;
+}
+.sourceInfo a {
+  color: var(--primary);
+}
+.confirmSpacing {
+  display: block;
+  padding: 7px 0;
+}
+input[aria-invalid='true'] {
+  outline: 1px solid #ee6945;
+}
+@media (max-width: 480px) {
+  dialog:has(.catalog) {
+    padding: 14px;
+  }
+  .catalog {
+    gap: 9px;
+  }
+  .catalog small,
+  .board small {
+    font-size: 12px;
+  }
+  .board {
+    gap: 7px;
+    font-size: 13px;
   }
 }

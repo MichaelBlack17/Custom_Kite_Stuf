@@ -6,8 +6,140 @@ export type Board = {
   modelLogo?: string
   spacing: number
   bore?: number
+  reference?: { models: string; source: string; manufacturer: boolean }
+}
+// Model lists and spacing data have different sources. Never infer a bore from a bolt thread.
+function range(
+  brand: string,
+  logo: string,
+  spacing: number,
+  models: string,
+  names: string[],
+  year?: number,
+): Board[] {
+  const manufacturer = brand === 'ROODE'
+  const source = manufacturer
+    ? 'https://www.roodeboards.com/pages/faq'
+    : 'https://wow-group.net/pages/size-compatibility'
+  return names.map((model) => {
+    const name = year ? model + ' ' + year : model
+    return {
+      id: (brand + '-' + name).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      brand,
+      name,
+      spacing,
+      logo: 'brands/' + logo,
+      reference: { models, source, manufacturer },
+    }
+  })
+}
+export const catalog = [
+  ...range(
+    'Cabrinha',
+    'cabrinha.png',
+    170,
+    'https://www.cabrinha.com/collections/twin-tips',
+    [
+      'Ace',
+      'Ace Apex',
+      'Spectrum',
+      'Stylus',
+      'Vapor',
+      'Vapor Apex',
+      'XCal',
+      'XCal Apex',
+    ],
+    2026,
+  ),
+  ...range(
+    'CORE',
+    'core.png',
+    200,
+    'https://corekites.com/de/kite/boards/uebersicht',
+    ['Choice 7', 'Era', 'Fusion 7'],
+  ),
+  ...range(
+    'Duotone',
+    'duotone.png',
+    180,
+    'https://www.duotonesports.com/en/uk/kiteboarding/stories/stories/behind-the-design-on-the-2026-twintip-range',
+    [
+      'Jaime',
+      'Jaime SLS',
+      'Select',
+      'Shred',
+      'Soleil',
+      'Team Series Big Air SLS',
+    ],
+    2026,
+  ),
+  ...range(
+    'F-One',
+    'fone.ico',
+    205,
+    'https://www.f-one.world/en/kite/twintip',
+    ['Big One', 'One', 'Spark', 'Spark Carbon', 'Trax', 'WTF'],
+  ),
+  ...range(
+    'Lieuwe',
+    'lieuwe.png',
+    180,
+    'https://lieuweboards.com/collections/twintip-kiteboard-types',
+    ['Falcon', 'Shotgun', 'Shotgun Air'],
+  ),
+  ...range(
+    'Naish',
+    'naish.png',
+    215,
+    'https://www.naish.com/collections/twintips',
+    [
+      'Alana',
+      'Alana Nvision',
+      'Monarch',
+      'Monarch Nvision',
+      'Motion',
+      'Motion Nvision',
+      'Traverse EJ',
+    ],
+    2026,
+  ),
+  ...range(
+    'North',
+    'north.svg',
+    170,
+    'https://northactionsports.com/collections/twintips',
+    ['Atmos', 'Atmos Ultra', 'Prime'],
+    2026,
+  ),
+  ...range(
+    'North',
+    'north.svg',
+    170,
+    'https://northactionsports.com/collections/twintips',
+    ['Focus Hybrid', 'Trace'],
+    2025,
+  ),
+  ...range(
+    'ROODE',
+    'roode.png',
+    180,
+    'https://www.roodeboards.com/collections/twintips',
+    ['Silica', 'Silica Zero', 'Graphite'],
+  ),
+]
+export const brands = catalog.filter(
+  (b, i) => catalog.findIndex((row) => row.brand === b.brand) === i,
+)
+export function findBoards(query: string, brand: string) {
+  const clean = (s: string) => s.toLowerCase().replace(/[\s-]+/g, '')
+  return catalog.filter(
+    (b) =>
+      (!brand || b.brand === brand) &&
+      clean(b.brand + b.name).includes(clean(query)),
+  )
 }
 export const boards: Board[] = [
+  ...catalog,
   {
     id: 'cks01',
     brand: 'CKS',
@@ -125,7 +257,7 @@ export function selectBoard(id: string): Partial<Config> {
   return row
     ? {
         board: id,
-        spacing: row.spacing,
+        spacing: row.reference && !row.reference.manufacturer ? 0 : row.spacing,
         bore: row.bore ?? 0,
         spacingManual: false,
         boreManual: !row.bore,
@@ -143,6 +275,12 @@ export function validate(c: Config) {
     !Object.keys(handles).includes(c.handle) ||
     !['round', 'slot'].includes(c.mount) ||
     ![...boards.map((b) => b.id), 'custom'].includes(c.board)
+  )
+    return 'version'
+  const ref = boards.find((b) => b.id === c.board)?.reference
+  if (
+    ref &&
+    (!c.boreManual || (!ref.manufacturer && !c.spacingManual && c.spacing > 0))
   )
     return 'version'
   if (c.angle !== (c.handle === 'z' ? 90 : 0)) return 'angle'
