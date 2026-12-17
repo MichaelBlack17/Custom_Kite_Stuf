@@ -1,0 +1,180 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+import { mkdir, readFile } from 'node:fs/promises'
+import { unzipSync } from 'fflate'
+import { inspect } from '../../prototype/stl.mjs'
+const url = process.argv[2] || 'http://localhost:4173/'
+const b = await chromium.launch({
+  channel: 'msedge',
+  args: ['--enable-unsafe-swiftshader'],
+})
+await mkdir('test-output', { recursive: true })
+try {
+  for (const width of [1366, 360]) {
+    const page = await b.newPage({
+      viewport: { width, height: width === 360 ? 800 : 850 },
+      hasTouch: width === 360,
+    })
+    page.setDefaultTimeout(7500)
+    const errors = []
+    page.on('pageerror', (err) => errors.push(err.message))
+    page.on('response', (r) => {
+      if (r.status() >= 400) errors.push(r.url())
+    })
+    const l = (selector) => page.locator(selector)
+    const click = async (text) =>
+      page.getByText(text, { exact: true }).first().click()
+    const ready = async () => page.waitForSelector('.cta:enabled')
+    const close = () => l('dialog h2+button').click()
+    const save = async (selector, file) => {
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        l(selector).click(),
+      ])
+      await download.saveAs('test-output/' + file)
+      return readFile('test-output/' + file)
+    }
+    await page.goto(url)
+    await ready()
+    assert.ok(await l('body.surf').count())
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    )
+    if (width > 860)
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollHeight <= innerHeight,
+        ),
+      )
+    await page.waitForTimeout(300)
+    await page.screenshot({ path: 'test-output/' + width + '.png' })
+    await l('aside .board').click()
+    assert.equal(await l('dialog .board img').count(), 2)
+    await l('dialog .board').nth(2).click()
+    await l('.cta:disabled').waitFor()
+    const bore = l('input[aria-label="Диаметр отверстий"]')
+    await bore.fill('6.6')
+    await ready()
+    await l('aside .board').click()
+    await l('dialog .board').first().click()
+    await ready()
+    const canvas = l('.viewport canvas')
+    const bounds = await canvas.boundingBox()
+    const before = await canvas.screenshot()
+    if (width === 360) {
+      const cdp = await page.context().newCDPSession(page)
+      for (const [type, dx] of [
+        ['touchStart', 0],
+        ['touchMove', 20],
+        ['touchMove', 55],
+        ['touchEnd', 0],
+      ]) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints:
+            type === 'touchEnd'
+              ? []
+              : [{ x: bounds.x + 130 + dx, y: bounds.y + 90 }],
+        })
+      }
+    } else {
+      await page.mouse.move(330, 410)
+      await page.mouse.down()
+      await page.mouse.move(510, 410, { steps: 5 })
+      await page.mouse.up()
+    }
+    assert.ok(!(await canvas.screenshot()).equals(before), 'rotation failed')
+    await l('.tools button').nth(1).click()
+    await l('.cta').click()
+    const zip = unzipSync(
+      await save('dialog button.action:nth-of-type(1)', 'classic.zip'),
+    )
+    assert.ok(zip['body.stl'] && zip['pad.stl'])
+    Object.values(zip).forEach(inspect)
+    await save('dialog button.action:last-of-type', 'classic.3mf')
+    await close()
+    await click('Engineering')
+    await l('aside .board').click()
+    await l('dialog .board').nth(1).click()
+    await ready()
+    assert.equal(await l('aside .board img').getAttribute('src'), 'cks.svg')
+    await l('aside .board').click()
+    await l('dialog .board').first().click()
+    await ready()
+    await click('Advanced')
+    await l('.choice button').last().click()
+    await l('input[aria-label="Просвет под ручкой"]').fill('85')
+    await ready()
+    await click('EN')
+    await click('Basic')
+    await page.waitForTimeout(200)
+    await page.screenshot({ path: 'test-output/engineering' + width + '.png' })
+    await l('footer button').first().click()
+    const config = JSON.parse(await save('dialog button.action', 'handle.json'))
+    assert.equal(config.gap, 85)
+    assert.equal(config.angle, 90)
+    const input = l('dialog input[accept=".json"]')
+    await input.setInputFiles({
+      name: 'invalid.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{}'),
+    })
+    await l('[role=alert]').waitFor()
+    config.gap = 75
+    await input.setInputFiles({
+      name: 'valid.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(config)),
+    })
+    await ready()
+    assert.equal(
+      await l('input[aria-label="Grip clearance"]').inputValue(),
+      '75',
+    )
+    await l('.cta').click()
+    const z3 = unzipSync(
+      await save('dialog button.action:last-of-type', 'z.3mf'),
+    )
+    assert.ok(z3['3D/3dmodel.model'])
+    await close()
+    await l('.lettering summary').click()
+    await l('input[type=text]').fill('Кайт')
+    await click('Engrave')
+    await ready()
+    await l('button.accent').last().click()
+    const pixels = await page.evaluate(() => {
+      const c = document.createElement('canvas')
+      c.width = 80
+      c.height = 40
+      const ctx = c.getContext('2d')
+      ctx.fillStyle = '#ff0000'
+      ctx.fillRect(0, 0, 40, 40)
+      ctx.fillStyle = '#00ff00'
+      ctx.fillRect(40, 0, 40, 40)
+      return c.toDataURL().split(',')[1]
+    })
+    const requests = []
+    page.on('request', (req) => requests.push(req.url()))
+    await l('dialog input[accept="image/*"]').setInputFiles({
+      name: 'test.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(pixels, 'base64'),
+    })
+    await l('dialog button[title="#00ff00"]').click()
+    await l('dialog canvas').click({ position: { x: 10, y: 15 } })
+    assert.equal(await l('input[type=color]').inputValue(), '#ff0000')
+    await close()
+    await click('Pad')
+    await l('input[type=color]').fill('#aabbcc')
+    await click('Body')
+    assert.equal(await l('input[type=color]').inputValue(), '#ff0000')
+    assert.equal(requests.length, 0)
+    assert.deepEqual(errors, [])
+    console.log(width, 'passed')
+    await page.close()
+  }
+} finally {
+  await b.close()
+}

@@ -7,3 +7,5 @@ Desktop.ini
 node_modules/
 prototype/dist/
 prototype/out/
+web/dist/
+web/test-output/
