@@ -1,0 +1,37 @@
+{
+  "version": 9,
+  "letterHeight": 8.5,
+  "engraveDepth": 2.1,
+  "inlayDepth": 2.4,
+  "reliefHeight": 1.7,
+  "font": "russo",
+  "style": "base",
+  "zProfile": "smooth",
+  "sensor": false,
+  "externalFeet": false,
+  "handle": "z",
+  "mount": "round",
+  "board": "cks01",
+  "spacing": 180,
+  "bore": 6.6,
+  "spacingManual": false,
+  "boreManual": false,
+  "angle": 90,
+  "gap": 75,
+  "diameter": 30,
+  "length": 110,
+  "fingers": true,
+  "slots": true,
+  "hybrid": true,
+  "colors": {
+    "body": "#ff6716",
+    "pad": "#182638",
+    "ink": "#fff5da"
+  },
+  "labels": {
+    "top": {
+      "text": "Кайт",
+      "mode": "engrave"
+    }
+  }
+}

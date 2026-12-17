@@ -118,3 +118,33 @@
   outline: 2px solid var(--primary);
   outline-offset: 1px;
 }
+
+.letter-size {
+  margin-top: 12px;
+}
+.letter-size .row label {
+  margin: 0;
+  font-size: 14px;
+}
+.letter-size .auto-size {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  cursor: pointer;
+}
+.letter-size .val {
+  white-space: nowrap;
+  padding-inline: 8px;
+}
+.letter-size input[type='number'] {
+  width: 52px;
+}
+.letter-size .val:focus-within {
+  outline: 2px solid var(--primary);
+}
+.lettering .mountHint {
+  display: block;
+  margin-top: 6px;
+  color: var(--fg);
+}

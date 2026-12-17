@@ -208,8 +208,29 @@ export const typefaces = {
   slab: 'Roboto Slab',
 } as const
 export type Typeface = keyof typeof typefaces
+export const letterLimits = {
+  letterHeight: [3, 11],
+  engraveDepth: [0.4, 5],
+  inlayDepth: [0.4, 5],
+  reliefHeight: [0.4, 3],
+} as const
+export const letterDefaults = {
+  letterHeight: null,
+  engraveDepth: 1.5,
+  inlayDepth: 1.5,
+  reliefHeight: 1,
+}
+export const profileKey = {
+  inlay: 'inlayDepth',
+  engrave: 'engraveDepth',
+  raised: 'reliefHeight',
+} as const
 export type Config = {
-  version: 8
+  version: 9
+  letterHeight: number | null
+  engraveDepth: number
+  inlayDepth: number
+  reliefHeight: number
   font: Typeface
   style: 'base' | (typeof styles)[number]
   zProfile: 'smooth' | 'angular'
@@ -233,7 +254,8 @@ export type Config = {
   labels: { top: Label }
 }
 export const initial: Config = {
-  version: 8,
+  version: 9,
+  ...letterDefaults,
   font: 'roboto',
   style: 'base',
   zProfile: 'smooth',
@@ -273,7 +295,7 @@ export function selectBoard(id: string): Partial<Config> {
 export function validate(c: Config) {
   if (
     !c ||
-    c.version !== 8 ||
+    c.version !== 9 ||
     typeof c.font !== 'string' ||
     !Object.prototype.hasOwnProperty.call(typefaces, c.font) ||
     (c.style !== 'base' && !styles.includes(c.style)) ||
@@ -319,6 +341,20 @@ export function validate(c: Config) {
     )
       return 'text'
   }
+  for (const key of Object.keys(
+    letterLimits,
+  ) as (keyof typeof letterLimits)[]) {
+    const value = c[key]
+    if (key === 'letterHeight' && value === null) continue
+    const [min, max] = letterLimits[key]
+    if (
+      typeof value !== 'number' ||
+      !Number.isFinite(value) ||
+      value < min ||
+      value > max
+    )
+      return key
+  }
   const travel = c.mount === 'slot' ? slotTravel : 0
   if (c.handle === 'simple' && c.length !== simpleLength(c)) return 'length'
   if (
@@ -357,6 +393,10 @@ export function parseConfig(raw: string): Config {
   if (c?.version === 7) {
     c.version = 8
     c.font = 'roboto'
+  }
+  if (c?.version === 8) {
+    Object.assign(c, letterDefaults)
+    c.version = 9
   }
   const error = validate(c)
   if (error) throw Error(error)

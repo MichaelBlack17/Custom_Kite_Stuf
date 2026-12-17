@@ -17,6 +17,8 @@ import {
   validate,
   modes,
   typefaces,
+  profileKey,
+  letterLimits,
   type Typeface,
   Latest,
   type Config,
@@ -243,7 +245,21 @@ export default function App() {
       : t('Диаметр хвата', 'Grip diameter'),
     length: t('Длина хвата', 'Grip length'),
   }
+  const letterNames = {
+    letterHeight: t('Высота букв', 'Letter height'),
+    inlayDepth: t('Глубина паза', 'Inlay depth'),
+    engraveDepth: t('Глубина гравировки', 'Engraving depth'),
+    reliefHeight: t('Высота рельефа', 'Relief height'),
+  }
   const messages: Record<string, string> = {
+    letterWidth: t(
+      'Строка шире 70 мм. Уменьшите высоту букв или сократите текст.',
+      'Text exceeds 70 mm. Reduce letter height or shorten the text.',
+    ),
+    letterCut: t(
+      'Вырез выходит за стенку. Уменьшите глубину или отключите прорези.',
+      'Cut crosses the wall. Reduce depth or disable lightening slots.',
+    ),
     version: t('Некорректный файл или версия', 'Invalid file or version'),
     angle: t('Допустимы только 0° и 90°', 'Only 0° and 90° allowed'),
     bolt: t(
@@ -288,6 +304,10 @@ export default function App() {
         'Детали пересекаются. Увеличьте длину хвата или просвет.',
         'Parts overlap. Increase grip length or clearance.',
       )
+    if (Object.prototype.hasOwnProperty.call(letterLimits, code)) {
+      const k = code as keyof typeof letterLimits
+      return letterNames[k] + ' · ' + letterLimits[k].join('–') + ' ' + mm
+    }
     if (code in limits) {
       const k = code as keyof typeof limits
       return names[k] + ' · ' + limits[k].join('–') + ' ' + mm
@@ -333,6 +353,60 @@ export default function App() {
     else modal.current?.close()
     say('')
   }, [dialog])
+  function letterDimension(k: keyof typeof letterLimits) {
+    const [min, max] = letterLimits[k]
+    const value = c[k]
+    const auto = value === null
+    const invalid =
+      error === k ||
+      (k === 'letterHeight' ? error === 'letterWidth' : error === 'letterCut')
+    const edit = (s: string) => update({ [k]: Number(s) })
+    return (
+      <div className="field letter-size" key={k}>
+        <div className="row">
+          <label htmlFor={k}>{letterNames[k]}</label>
+          {k === 'letterHeight' && (
+            <label className="auto-size">
+              <input
+                type="checkbox"
+                checked={auto}
+                onChange={(e) =>
+                  update({ letterHeight: e.target.checked ? null : 8 })
+                }
+              />
+              {t('Авто', 'Auto')}
+            </label>
+          )}
+          <span className="val">
+            <input
+              id={k}
+              type="number"
+              step="0.1"
+              min={min}
+              max={max}
+              inputMode="decimal"
+              aria-invalid={invalid}
+              value={value || ''}
+              placeholder={auto ? t('Авто', 'Auto') : ''}
+              onChange={(e) => edit(e.target.value)}
+            />{' '}
+            {mm}
+          </span>
+        </div>
+        {!auto && (
+          <input
+            type="range"
+            min={min}
+            max={max}
+            step="0.1"
+            aria-label={letterNames[k] + ' ±'}
+            value={value}
+            onChange={(e) => edit(e.target.value)}
+          />
+        )}
+      </div>
+    )
+  }
   function number(k: keyof typeof limits, slider = false) {
     const [min, max] = limits[k]
     const mountField = k === 'spacing' || k === 'bore'
@@ -991,6 +1065,16 @@ export default function App() {
                 value={modes.indexOf(label.mode)}
                 change={(i) => mark({ mode: modes[i] })}
               />
+              {letterDimension('letterHeight')}
+              {letterDimension(profileKey[label.mode])}
+              {error &&
+                (error in letterLimits ||
+                  error === 'letterWidth' ||
+                  error === 'letterCut') && (
+                  <small className="mountHint" role="alert">
+                    {explain(error)}
+                  </small>
+                )}
             </details>
             <WallCheck parts={ready ? parts : null} en={en} />
           </div>

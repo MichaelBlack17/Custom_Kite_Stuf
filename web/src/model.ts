@@ -13,7 +13,13 @@ import type { ManifoldToplevel, Manifold, Vec2 } from 'manifold-3d'
 import type { Font } from 'opentype.js'
 import { checkMesh, checkPair } from './diagnostics.ts'
 import { arch } from './arch.ts'
-import { validate, slotTravel, simpleLength, type Config } from './config.ts'
+import {
+  profileKey,
+  validate,
+  slotTravel,
+  simpleLength,
+  type Config,
+} from './config.ts'
 export type Part = {
   name: string
   material: keyof Config['colors']
@@ -23,12 +29,7 @@ export type Part = {
 export type Fonts = [Font, Font]
 
 // Sample the selected Latin and Cyrillic subsets in the same local XY plane.
-function outlines(
-  text: string,
-  fonts: Fonts,
-  width: number,
-  height: number,
-): Vec2[][] {
+function outlines(text: string, fonts: Fonts, height: number | null): Vec2[][] {
   const loops: Vec2[][] = []
   let x = 0
   for (const char of text) {
@@ -65,8 +66,12 @@ function outlines(
   }
   const [x0, x1] = span(0),
     [y0, y1] = span(1)
-  const scale = Math.min(width / (x1 - x0), height / (y1 - y0))
-  if (!isFinite(scale) || scale < 0.064) throw Error('text')
+  const fit = 70 / (x1 - x0)
+  const scale =
+    height === null ? Math.min(fit, 11 / (y1 - y0)) : height / (y1 - y0)
+  if (!Number.isFinite(scale)) throw Error('text')
+  if (scale > fit + 1e-9) throw Error('letterWidth')
+  if (height === null && scale < 0.064) throw Error('text')
   return loops.map((loop) =>
     loop.map(([a, b]) => [
       (a - (x0 + x1) / 2) * scale,
@@ -158,6 +163,7 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
           ),
         ),
       )
+    let slotTool: Manifold | undefined
     if (c.slots) {
       const paths = [
         ...windows(c, top),
@@ -187,7 +193,10 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
         )
         cutters.push(keep(new M(new w.Mesh(tool))))
       }
-      if (cutters.length) grip = sub(grip, add(...cutters))
+      if (cutters.length) {
+        slotTool = add(...cutters)
+        grip = sub(grip, slotTool)
+      }
     }
 
     if (c.hybrid) {
@@ -323,7 +332,7 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
     if (text.trim()) {
       // Remove sub-micron contour segments before extrusion and float32 conversion.
       const outline = keep(
-        w.CrossSection.nonZero(outlines(text.trim(), fonts, 70, 11)),
+        w.CrossSection.nonZero(outlines(text.trim(), fonts, c.letterHeight)),
       )
       const face = keep(outline.simplify(0.001))
       function stamp(delta: number, start: number, depth: number) {
@@ -364,10 +373,16 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
         const solid = keep(profile.extrude(depth))
         return spin(keep(solid.translate([0, 0, top + start])))
       }
-      if (mode === 'raised') body = add(body, stamp(0, -0.5, 1.5))
+      const depth = c[profileKey[mode]]
+      if (mode === 'raised') body = add(body, stamp(0, -0.5, depth + 0.5))
       else {
-        const depth = 1.5
-        body = sub(body, stamp(mode === 'inlay' ? 0.15 : 0, -depth, depth + 1))
+        const clearance = mode === 'inlay' ? 0.15 : 0
+        // Intersect the actual cutting tools in assembly coordinates. Checking
+        // against the outer skin would incorrectly reject a bevel at the rim.
+        const cut = stamp(clearance, -depth, depth + 1)
+        if (slotTool && keep(cut.intersect(spin(slotTool))).volume() > 0.00001)
+          throw Error('letterCut')
+        body = sub(body, cut)
         if (mode === 'inlay')
           keep(stamp(0, -depth + 0.15, depth - 0.15).simplify(0.0002))
             .decompose()

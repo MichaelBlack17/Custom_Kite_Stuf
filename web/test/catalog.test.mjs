@@ -114,7 +114,7 @@ test('shape styles migrate, round-trip and reject invalid values', () => {
   delete legacy.style
   assert.deepEqual(parseConfig(JSON.stringify(legacy)), {
     ...legacy,
-    version: 8,
+    version: 9,
     style: 'base',
   })
   const old = { ...initial, version: 5, handle: 'sport', style: 'sport' }
@@ -184,4 +184,28 @@ test('Lettering font migration and validation', () => {
   assert.equal(load('russo').font, 'russo')
   assert.throws(() => load('constructor'))
   assert.throws(() => load(undefined))
+})
+
+test('v8 keeps its font with automatic height, v9 rejects invalid dimensions', () => {
+  const load = (delta) => parseConfig(JSON.stringify({ ...initial, ...delta }))
+  assert.deepEqual(
+    load({
+      version: 8,
+      font: 'slab',
+      letterHeight: undefined,
+      engraveDepth: undefined,
+      inlayDepth: undefined,
+      reliefHeight: undefined,
+    }),
+    { ...initial, font: 'slab' },
+  )
+  for (const key of [
+    'letterHeight',
+    'engraveDepth',
+    'inlayDepth',
+    'reliefHeight',
+  ]) {
+    for (const value of [0, -1, 50, '5', undefined])
+      assert.throws(() => load({ [key]: value }), new RegExp(key))
+  }
 })

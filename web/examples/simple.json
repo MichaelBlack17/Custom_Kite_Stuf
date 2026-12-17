@@ -1,5 +1,9 @@
 {
-  "version": 8,
+  "version": 9,
+  "letterHeight": null,
+  "inlayDepth": 1.5,
+  "engraveDepth": 1.5,
+  "reliefHeight": 1,
   "font": "roboto",
   "style": "base",
   "zProfile": "smooth",

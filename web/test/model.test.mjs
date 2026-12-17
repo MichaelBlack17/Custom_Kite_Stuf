@@ -12,6 +12,8 @@ import {
   simpleLength,
   parseConfig,
 } from '../src/config.ts'
+import { unzipSync, strFromU8 } from 'fflate'
+import { exportFiles } from '../src/files.ts'
 import { generate } from '../src/model.ts'
 import { inspect, stl } from '../../prototype/stl.mjs'
 const loadFonts = (family, weight) =>
@@ -820,4 +822,108 @@ test('Lettering fonts produce distinct Cyrillic and Latin solids', () => {
     }
   }
   assert.equal(sizes.size, 4)
+})
+
+test('Lettering dimensions survive JSON, STL and 3MF including inlay clearance', () => {
+  const top = initial.gap + initial.diameter
+  for (const [font, face] of [
+    ['roboto', fonts],
+    ['russo', loadFonts('russo-one', 400)],
+    ['oswald', loadFonts('oswald', 700)],
+    ['slab', loadFonts('roboto-slab', 700)],
+  ]) {
+    for (const mode of ['engrave', 'raised', 'inlay']) {
+      const c = {
+        ...initial,
+        font,
+        letterHeight: 8.5,
+        engraveDepth: 2.1,
+        inlayDepth: 2.4,
+        reliefHeight: 1.7,
+        hybrid: false,
+        slots: false,
+        labels: { top: { text: 'КA', mode } },
+      }
+      const restored = parseConfig(JSON.stringify(c))
+      assert.deepEqual(restored, c)
+      const parts = generate(w, restored, face)
+      const xml = strFromU8(
+        unzipSync(exportFiles(parts, c.colors, '3mf'))['3D/3dmodel.model'],
+      )
+      const objects = [...xml.matchAll(/<mesh><vertices>(.*?)<\/vertices>/gs)]
+      assert.equal(objects.length, parts.length)
+      const files = unzipSync(exportFiles(parts, c.colors, 'stl'))
+      const clouds = parts.map((p, i) => {
+        const vertices = Array.from(
+          objects[i][1].matchAll(
+            /<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"\/>/g,
+          ),
+          (m) => m.slice(1).map(Number),
+        )
+        assert.deepEqual(vertices.flat(), Array.from(p.vertices))
+        return inspect(files[p.name + '.stl']).points
+      })
+      const level =
+        mode === 'raised'
+          ? top + c.reliefHeight
+          : top - (mode === 'inlay' ? c.inlayDepth : c.engraveDepth)
+      const rim = clouds
+        .at(-1)
+        .filter(
+          ([x, y, z]) =>
+            Math.abs(x) < 35 && Math.abs(y) < 6 && Math.abs(z - level) < 0.001,
+        )
+      const height = (points) => {
+        const ys = points.map((p) => p[1])
+        return Math.max(...ys) - Math.min(...ys)
+      }
+      assert.ok(
+        Math.abs(height(rim) - 8.5 - (mode === 'inlay' ? 0.3 : 0)) < 0.01,
+        font + ' ' + mode + ' ' + height(rim),
+      )
+      if (mode === 'inlay') {
+        const ink = clouds.slice(0, -1).flat()
+        assert.ok(Math.abs(height(ink) - 8.5) < 0.001)
+        assert.ok(
+          Math.abs(Math.min(...ink.map((p) => p[2])) - level - 0.15) < 0.001,
+        )
+      }
+    }
+  }
+})
+test('Lettering refuses overflow and through cuts, including on curved grips', () => {
+  const c = {
+    ...initial,
+    letterHeight: 11,
+    labels: { top: { text: 'WWWWWWWWWWWW', mode: 'engrave' } },
+  }
+  assert.throws(() => generate(w, c, fonts), /letterWidth/)
+  for (const mode of ['inlay', 'engrave']) {
+    const deep = {
+      ...initial,
+      ...simpleDefaults,
+      handle: 'simple',
+      length: 110,
+      slots: true,
+      engraveDepth: 5,
+      inlayDepth: 5,
+      labels: { top: { text: 'KITE', mode } },
+    }
+    assert.throws(() => generate(w, deep, fonts), /letterCut/)
+    generate(w, { ...deep, slots: false }, fonts)
+    for (const style of ['wave', 'hybrid']) {
+      generate(
+        w,
+        {
+          ...initial,
+          style,
+          letterHeight: 7,
+          engraveDepth: 1.2,
+          inlayDepth: 1.2,
+          labels: deep.labels,
+        },
+        fonts,
+      )
+    }
+  }
 })
