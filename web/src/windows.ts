@@ -50,7 +50,13 @@ function rounded(points: Vec2[], trim: number) {
 export function windows(c: Config, top: number): Vec2[][] {
   if (!c.slots || c.sensor) return []
   const simple = c.handle === 'simple'
-  const n = { base: 2, stealth: 2, cnc: 6, wave: 4, hybrid: 6 }[c.style]
+  const n = {
+    base: c.handle === 'classic' ? 4 : 2,
+    stealth: 2,
+    cnc: 6,
+    wave: 4,
+    hybrid: 6,
+  }[c.style]
   const reach = span(c) - (c.handle === 'ergo' ? 4 : 2)
   const web = c.style === 'cnc' ? 2.75 : simple ? 2.8 : 3.6
   const pitch = (2 * reach + web) / n
@@ -149,7 +155,7 @@ export function shoulders(
     c.angle ||
     c.sensor ||
     c.handle === 'simple' ||
-    c.style === 'base'
+    (c.style === 'base' && c.handle !== 'classic')
   )
     return []
   const cnc = c.style === 'cnc',
@@ -205,6 +211,50 @@ export function shoulders(
   const bend = Math.min(angular ? 0.12 : 0.18, separation(m, a, b) / length)
   const nx = (b[1] - a[1]) / length,
     ny = (a[0] - b[0]) / length
+  if (c.handle === 'classic' && angular) {
+    // Map the facets along the chord. Keep the taper pointing into the grip.
+    const half = length / 2
+    const outlines: Vec2[][] = []
+    if (cnc) {
+      // Split only if both hexagons can leave a central web and two end lands.
+      const count = length >= 15 ? 2 : 1
+      const pitch = (length + 3) / count
+      for (let i = 0; i < count; i++) {
+        const center = (i - (count - 1) / 2) * pitch
+        outlines.push(
+          rounded(hexagon((pitch - 3) / 2, radius, 0.25), 0.45).map(
+            ([x, y]): Vec2 => [center + x, y],
+          ),
+        )
+      }
+    } else {
+      const d = Math.min(half * 0.55, radius)
+      outlines.push(
+        rounded(
+          [
+            [-half, -radius],
+            [half - d, -radius * 0.55],
+            [half, radius * 0.55],
+            [-half + d, radius],
+          ],
+          0.85,
+        ),
+      )
+    }
+    return outlines.flatMap((path) => {
+      const right = path.map(([x, y]): Vec2 => [
+        (a[0] + b[0]) / 2 - ny * x - nx * y,
+        (a[1] + b[1]) / 2 + nx * x - ny * y,
+      ])
+      return [
+        right,
+        right
+          .slice()
+          .reverse()
+          .map(([x, y]): Vec2 => [-x, y]),
+      ]
+    })
+  }
   if (cnc) {
     // Align the facets with the shoulder chord instead of sweeping round ends.
     const tip = length / 2 + radius * 0.8
@@ -242,6 +292,42 @@ export function shoulders(
     ]
     if (!clear(p)) return []
     curve.push(p)
+  }
+  if (c.handle === 'classic' && c.style === 'hybrid' && length >= 24) {
+    // Carry the diagonal truss around the bend using the local curve normal.
+    const paths: Vec2[][] = []
+    for (const dir of [-1, 1]) {
+      const end = (dir * length) / 2
+      const d = dir * 2.35
+      const path = rounded(
+        [
+          [end, -radius],
+          [d - 2, -radius],
+          [d + 2, radius],
+          [end, radius],
+        ],
+        2,
+      )
+      if (dir > 0) path.reverse()
+      const right = path.map(([x, y]): Vec2 => {
+        const t = x / length + 0.5
+        const rise = 4 * bend * length * t * (1 - t)
+        const slope = 4 * bend * (1 - 2 * t)
+        const offset = y / Math.hypot(1, slope)
+        return [
+          a[0] - ny * length * t + nx * rise - (nx + ny * slope) * offset,
+          a[1] + nx * length * t + ny * rise - (ny - nx * slope) * offset,
+        ]
+      })
+      paths.push(
+        right,
+        right
+          .slice()
+          .reverse()
+          .map(([x, y]): Vec2 => [-x, y]),
+      )
+    }
+    return paths
   }
   const path: Vec2[] = []
   for (const side of [1, -1]) {

@@ -661,7 +661,7 @@ test('Sport / a short grip on wide external mounts leaves both windows open', ()
 test('slot patterns leave independent passages through the exported body', () => {
   const styles = ['base', 'stealth', 'cnc', 'wave', 'hybrid']
   const counts = {
-    classic: [2, 4, 8, 6, 8],
+    classic: [6, 4, 10, 6, 10],
     sport: [4, 6, 20, 8, 12],
     ergo: [2, 4, 8, 6, 8],
     z: [2, 2, 6, 4, 6],

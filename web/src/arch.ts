@@ -295,6 +295,8 @@ export function arch(c: Config, travel: number, top: number) {
     ergo = c.handle === 'ergo'
   const H = c.spacing / 2,
     L = c.length / 2
+  // Keep the WOO seat and external mounting envelope unchanged.
+  const classic = c.handle === 'classic' && !c.sensor && !c.externalFeet
   const shoulder = L - (sport || ergo ? 10 : 6)
   const bottom = c.gap + (c.fingers ? 3 : 0)
   const outside = c.externalFeet ? H - travel - 10 : H + 14 + travel,
@@ -318,6 +320,26 @@ export function arch(c: Config, travel: number, top: number) {
           : sport
             ? 5.4
             : 4.5
+  // The left and right rails of the bend share the same parameter, but
+  // their tangents are independent to keep the throat open at the elbow.
+  const taper = classic
+    ? { base: 0.73, wave: 0.79, hybrid: 0.68, cnc: 0, stealth: 0 }[c.style]
+    : Math.min(
+        1,
+        (ergo ? 0.98 : sport ? 0.8 : 0.42) +
+          (c.style === 'wave'
+            ? sport || ergo
+              ? -0.18
+              : 0.06
+            : c.style === 'hybrid'
+              ? 0.3
+              : 0),
+      )
+  const outerReach = classic ? 22 : sport ? 18 : ergo ? 27 : 12
+  const innerReach = classic ? 14 : sport ? 19 : ergo ? 12 : 9
+  const innerLean = classic ? 0.32 : sport ? 0 : ergo ? 0.37 : 0.61
+  const outerRise = classic ? 0.72 : sport ? 0.68 : ergo ? 0.79 : 0.64
+  const innerRise = classic ? 0.75 : sport || ergo ? 0.81 : 0.64
   if (cnc || stealth) {
     const bevel = cnc ? 3 : Math.min(width - 2, 7)
     const knee = Math.min(outside, shoulder + (cnc ? 29 : 41))
@@ -358,24 +380,16 @@ export function arch(c: Config, travel: number, top: number) {
   } else
     for (let i = 0; i < 33; i++) {
       const t = i / 33
-      const taper = Math.min(
-        1,
-        (ergo ? 0.98 : sport ? 0.8 : 0.42) +
-          (c.style === 'wave'
-            ? sport || ergo
-              ? -0.18
-              : 0.06
-            : c.style === 'hybrid'
-              ? 0.3
-              : 0),
-      )
       const radius =
         c.style === 'hybrid'
           ? gripCorner + (7 - gripCorner) * Math.sin(Math.PI * t) ** 2
           : c.style === 'wave'
             ? gripCorner + (5 - gripCorner) * Math.sin(Math.PI * t)
             : gripCorner
-      const sweep = c.style === 'wave' ? -4 * Math.sin(Math.PI * t) ** 2 : 0
+      const sweep =
+        c.style === 'wave'
+          ? (classic ? -2.4 : -4) * Math.sin(Math.PI * t) ** 2
+          : 0
       half.push([
         // On widely spaced outboard feet the outer rail must clear both
         // ends and the middle of the straight lightening slot.
@@ -383,20 +397,20 @@ export function arch(c: Config, travel: number, top: number) {
           bez(
             outside,
             outside - (outside - shoulder) * (1 - taper),
-            Math.min(outside, L + (sport ? 18 : ergo ? 27 : 12)),
+            Math.min(outside, L + outerReach),
             shoulder,
             t,
           ),
-        bez(11, top * (sport ? 0.68 : ergo ? 0.79 : 0.64), top, top, t),
+        bez(11, top * outerRise, top, top, t),
         sweep +
           bez(
             inside,
-            inside - (inside - shoulder) * (sport ? 0 : ergo ? 0.37 : 0.61),
-            Math.min(inside, shoulder + (sport ? 19 : ergo ? 12 : 9)),
+            inside - (inside - shoulder) * innerLean,
+            Math.min(inside, shoulder + innerReach),
             shoulder,
             t,
           ),
-        bez(11, bottom * (sport || ergo ? 0.81 : 0.64), bottom, bottom, t),
+        bez(11, bottom * innerRise, bottom, bottom, t),
         ergo && !c.sensor ? 15 - 3 * Math.sin(Math.PI * t) + t : width,
         0,
         radius,
@@ -460,6 +474,9 @@ export function arch(c: Config, travel: number, top: number) {
       c.style === 'wave',
       face,
       shoulder,
+      // Slot travel brings the counterbore under the Wave recess.
+      // Keep 2 mm between the 7.5 mm channel and the recessed side.
+      classic && travel ? width - 7.5 - 2 : 2.5,
     ),
     window,
   }
@@ -471,6 +488,7 @@ function loft(
   detail: boolean,
   minOuterHalfFace = 0,
   shoulder = 0,
+  recessDepth = 2.5,
 ) {
   const rings: Section[] = [
     ...half
@@ -564,7 +582,7 @@ function loft(
         const span = 0.13 + 0.16 * wave
         for (let j = -3; j <= 3; j++) {
           const ratio = middle - (sign * span * j) / 3
-          const depth = (2.5 * (1 + Math.cos((Math.PI * j) / 3))) / 2
+          const depth = (recessDepth * (1 + Math.cos((Math.PI * j) / 3))) / 2
           const inner = sign * offset > 0 ? trailingRadius : innerRadius
           const outer = q === 0 ? radius : innerRadius
           point(
