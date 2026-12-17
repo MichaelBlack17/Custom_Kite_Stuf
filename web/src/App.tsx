@@ -309,6 +309,9 @@ export default function App() {
   }, [dialog])
   function number(k: keyof typeof limits, slider = false) {
     const [min, max] = limits[k]
+    const mountField = k === 'spacing' || k === 'bore'
+    const invalid = !Number.isFinite(c[k]) || c[k] < min || c[k] > max
+    const hint = mountField && invalid ? 'mount-error-' + k : undefined
     function edit(s: string) {
       update({
         [k]: Number(s),
@@ -330,13 +333,20 @@ export default function App() {
               step="any"
               min={min}
               max={max}
-              aria-invalid={error === k}
+              inputMode="decimal"
+              aria-invalid={invalid || error === k}
+              aria-describedby={hint}
               value={c[k] || ''}
               onChange={(e) => edit(e.target.value)}
             />{' '}
             {mm}
           </span>
         </label>
+        {hint && (
+          <small className="mountHint" id={hint}>
+            {t('Диапазон', 'Range')} · {min}–{max} {mm}
+          </small>
+        )}
         {slider && (
           <input
             aria-label={names[k] + ' ±'}
@@ -591,6 +601,37 @@ export default function App() {
               <button className="board" onClick={() => open('boards')}>
                 {boardName(board, true)}⌄
               </button>
+              <details
+                open={
+                  c.board === 'custom' ||
+                  !board?.bore ||
+                  error === 'spacing' ||
+                  error === 'bore' ||
+                  undefined
+                }
+              >
+                <summary>
+                  {t('Размеры', 'Dimensions')} · {c.spacing || '—'} /{' '}
+                  {c.mount === 'slot' ? '↔' : 'Ø'} {c.bore || '—'} {mm}
+                </summary>
+                <div className="mountFields">
+                  {number('spacing')}
+                  {number('bore')}
+                </div>
+                <small>
+                  {[c.spacingManual, c.boreManual]
+                    .map((m, i) =>
+                      (i ? c.bore : c.spacing) <= 0
+                        ? '—'
+                        : m
+                          ? t('вручную', 'manual')
+                          : board?.reference
+                            ? t('производитель', 'manufacturer')
+                            : t('демоданные', 'demo'),
+                    )
+                    .join(' / ')}
+                </small>
+              </details>
               {board?.reference && (
                 <div className="sourceInfo">
                   <div>
@@ -650,35 +691,6 @@ export default function App() {
                   )}
                 </div>
               )}
-              <details
-                open={
-                  c.board === 'custom' ||
-                  !board?.bore ||
-                  error === 'spacing' ||
-                  error === 'bore' ||
-                  undefined
-                }
-              >
-                <summary>
-                  {t('Размеры', 'Dimensions')} · {c.spacing || '—'} /{' '}
-                  {c.mount === 'slot' ? '↔' : 'Ø'} {c.bore || '—'} {mm}
-                </summary>
-                {number('spacing')}
-                {number('bore')}
-                <small>
-                  {[c.spacingManual, c.boreManual]
-                    .map((m, i) =>
-                      !(i ? c.bore : c.spacing)
-                        ? '—'
-                        : m
-                          ? t('вручную', 'manual')
-                          : board?.reference
-                            ? t('производитель', 'manufacturer')
-                            : t('демоданные', 'demo'),
-                    )
-                    .join(' / ')}
-                </small>
-              </details>
             </div>
             <div className="section">
               <h3>{t('Геометрия', 'Geometry')}</h3>

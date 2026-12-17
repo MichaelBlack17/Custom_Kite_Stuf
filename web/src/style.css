@@ -1130,6 +1130,15 @@ dialog:has(.catalog) {
   display: block;
   padding: 7px 0;
 }
+.field .mountHint {
+  display: block;
+  margin: 4px 0 0;
+  padding-left: 9px;
+  border-left: 2px solid #ee6945;
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 1.4;
+}
 input[aria-invalid='true'] {
   outline: 1px solid #ee6945;
 }
@@ -1147,5 +1156,33 @@ input[aria-invalid='true'] {
   .board {
     gap: 7px;
     font-size: 13px;
+  }
+}
+
+@media (min-width: 345px) and (max-width: 860px) {
+  .mountFields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+  .mountFields .field {
+    margin: 0;
+  }
+  .mountFields label {
+    display: grid;
+    grid-template-rows: 2.5em auto;
+    align-items: end;
+    gap: 5px;
+    line-height: 1.25;
+  }
+  .mountFields .val {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .mountFields input[type='number'] {
+    flex: 1;
+    font-size: 16px;
   }
 }

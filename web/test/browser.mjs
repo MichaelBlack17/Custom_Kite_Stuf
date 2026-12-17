@@ -93,6 +93,54 @@ try {
     await l('.views .dims').click()
     await l('.choice button').first().click()
     await ready()
+    const spacing = l('input[aria-label="Межосевое расстояние"]')
+    const bore = l('input[aria-label="Диаметр отверстий"]')
+    for (const theme of ['Engineering', 'Freeride']) {
+      await click(theme)
+      await l('aside .board').click()
+      await l('.examples summary').click()
+      const demo = l('[data-board=cks01]')
+      assert.equal(await demo.locator('img').getAttribute('src'), 'wave.svg')
+      assert.equal(
+        await l('[data-board=cks02] img').getAttribute('src'),
+        'cks.svg',
+      )
+      // Simulate failed model and brand images without external requests.
+      await demo
+        .locator('img')
+        .evaluate((img) => img.dispatchEvent(new Event('error')))
+      await l('[data-board=cks01] img[src="cks.svg"]').waitFor()
+      await demo
+        .locator('img')
+        .evaluate((img) => img.dispatchEvent(new Event('error')))
+      await demo.locator('img').waitFor({ state: 'detached' })
+      assert.match(await demo.innerText(), /Demo 01/)
+      await demo.click()
+      await ready()
+      await l('aside .board img[src="wave.svg"]').waitFor()
+      await l('aside .board').click()
+      await l('[data-board="duotone-jaime-2026"]').click()
+      await l('.cta:disabled').waitFor()
+      assert.equal(await l('aside .board img.brandLogo').count(), 1)
+      for (const field of [spacing, bore]) {
+        assert.equal(await field.inputValue(), '')
+        assert.equal(await field.getAttribute('aria-invalid'), 'true')
+        const id = await field.getAttribute('aria-describedby')
+        assert.ok(await l('#' + id).isVisible())
+      }
+      for (const value of ['0', '-1']) {
+        await spacing.fill(value)
+        await bore.fill(value)
+        assert.ok(await l('.cta').isDisabled())
+        assert.equal(await l('.mountHint').count(), 2)
+      }
+      await spacing.fill('185')
+      assert.equal(await l('.mountHint').count(), 1)
+      await bore.fill('6.5')
+      await ready()
+      assert.equal(await l('.mountHint').count(), 0)
+      assert.match(await l('aside .board').innerText(), /185/)
+    }
     await l('aside .board').click()
     assert.equal(await l('.makers button').count(), 8)
     await page.waitForFunction(() =>
@@ -108,7 +156,6 @@ try {
     assert.equal(await l('.results .board').count(), 2)
     await l('[data-board="duotone-jaime-2026"]').click()
     await l('.cta:disabled').waitFor()
-    const spacing = l('input[aria-label="Межосевое расстояние"]')
     assert.equal(await spacing.inputValue(), '')
     await l('.confirmSpacing').click()
     assert.equal(await spacing.inputValue(), '180')
@@ -126,7 +173,6 @@ try {
     assert.equal(await l('.examples .board img').count(), 2)
     await l('[data-board=test]').click()
     await l('.cta:disabled').waitFor()
-    const bore = l('input[aria-label="Диаметр отверстий"]')
     await bore.fill('6.6')
     await ready()
     await l('aside .board').click()
