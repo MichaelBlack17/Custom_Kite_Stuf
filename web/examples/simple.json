@@ -1,0 +1,40 @@
+{
+  "version": 5,
+  "style": "base",
+  "zProfile": "smooth",
+  "sensor": false,
+  "externalFeet": true,
+  "handle": "simple",
+  "mount": "round",
+  "board": "custom",
+  "spacing": 180,
+  "bore": 6,
+  "spacingManual": true,
+  "boreManual": true,
+  "angle": 0,
+  "gap": 26,
+  "diameter": 10,
+  "length": 110,
+  "fingers": true,
+  "slots": false,
+  "hybrid": false,
+  "colors": {
+    "body": "#ff6716",
+    "pad": "#182638",
+    "ink": "#fff5da"
+  },
+  "labels": {
+    "top": {
+      "text": "",
+      "mode": "engrave"
+    },
+    "left": {
+      "text": "",
+      "mode": "raised"
+    },
+    "right": {
+      "text": "",
+      "mode": "raised"
+    }
+  }
+}

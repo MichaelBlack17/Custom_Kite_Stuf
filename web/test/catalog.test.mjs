@@ -38,3 +38,91 @@ test('JSON', () => {
     /angle/,
   )
 })
+test('version 1 imports preserve orientation and use round holes', () => {
+  for (const angle of [0, 90]) {
+    const old = { ...initial, version: 1, angle }
+    delete old.handle
+    delete old.mount
+    assert.deepEqual(parseConfig(JSON.stringify(old)), {
+      ...initial,
+      angle,
+      handle: angle ? 'z' : 'classic',
+    })
+  }
+})
+test('new handle and mount fields survive JSON and reject unknown combinations', () => {
+  for (const handle of ['classic', 'sport', 'ergo', 'z']) {
+    const c = {
+      ...initial,
+      handle,
+      angle: handle === 'z' ? 90 : 0,
+      mount: 'slot',
+    }
+    assert.deepEqual(parseConfig(JSON.stringify(c)), c)
+  }
+  for (const delta of [
+    { mount: 'other' },
+    { handle: 'other' },
+    { handle: 'ergo', angle: 90 },
+    { handle: 'z' },
+  ])
+    assert.throws(() => parseConfig(JSON.stringify({ ...initial, ...delta })))
+})
+test('version 2 preserves model and mount, version 3 validates pocket and feet', () => {
+  const legacy = { ...initial, version: 2, handle: 'sport', mount: 'slot' }
+  delete legacy.sensor
+  delete legacy.externalFeet
+  const restored = parseConfig(JSON.stringify(legacy))
+  assert.deepEqual(restored, { ...initial, handle: 'sport', mount: 'slot' })
+  const edited = { ...restored, sensor: true, externalFeet: true }
+  assert.deepEqual(parseConfig(JSON.stringify(edited)), edited)
+  for (const key of ['sensor', 'externalFeet'])
+    assert.throws(() => parseConfig(JSON.stringify({ ...edited, [key]: 1 })))
+})
+test('Z profile survives JSON and older projects open with smooth bends', () => {
+  const saved = {
+    ...initial,
+    handle: 'z',
+    angle: 90,
+    zProfile: 'angular',
+    mount: 'slot',
+    sensor: true,
+  }
+  assert.deepEqual(parseConfig(JSON.stringify(saved)), saved)
+  const old = { ...saved, version: 3 }
+  delete old.zProfile
+  assert.deepEqual(parseConfig(JSON.stringify(old)), {
+    ...saved,
+    zProfile: 'smooth',
+  })
+  assert.throws(
+    () => parseConfig(JSON.stringify({ ...saved, zProfile: 'other' })),
+    /version/,
+  )
+})
+test('shape styles migrate, round-trip and reject invalid values', () => {
+  const legacy = {
+    ...initial,
+    version: 4,
+    handle: 'z',
+    angle: 90,
+    zProfile: 'angular',
+  }
+  delete legacy.style
+  assert.deepEqual(parseConfig(JSON.stringify(legacy)), {
+    ...legacy,
+    version: 5,
+    style: 'base',
+  })
+  for (const style of ['stealth', 'sport', 'cnc', 'hybrid']) {
+    const c = { ...initial, style, handle: 'sport', hybrid: false }
+    assert.deepEqual(parseConfig(JSON.stringify(c)), c)
+    for (const id of ['classic', 'sport', 'ergo', 'z'])
+      assert.ok(existsSync('public/styles/' + id + '-' + style + '.png'))
+  }
+  for (const style of ['unknown', null, 7, undefined])
+    assert.throws(
+      () => parseConfig(JSON.stringify({ ...initial, style })),
+      /version/,
+    )
+})

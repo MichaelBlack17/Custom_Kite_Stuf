@@ -24,8 +24,11 @@ function setup(el: HTMLDivElement) {
   rim.position.set(80, 140, 100)
   scene.add(group, sun, rim, new T.HemisphereLight(0xffffff, 0x899aa8, 1.8))
   const render = () => renderer.render(scene, camera)
+  let angle: Config['angle'] = 0
+  let zHeight = 0
   function reset() {
-    camera.position.set(-146, -340, 115)
+    if (angle === 90) camera.position.set(340, 26, 93)
+    else camera.position.set(-146, -340, 115)
     camera.zoom = 1
     camera.updateProjectionMatrix()
     controls.update()
@@ -34,11 +37,17 @@ function setup(el: HTMLDivElement) {
   function resize() {
     const w = el.clientWidth,
       h = el.clientHeight
-    const span = Math.max(266, (180 * w) / h)
+    const compactZ = angle === 90 && w < 600
+    // At the Z viewing angle the front foot projects below the model centre.
+    // Reserve room for the caption, dimensions and zoom controls at full height.
+    const height =
+      angle === 90 ? Math.max(210, zHeight / (compactZ ? 0.53 : 0.56)) : 180
+    const span = Math.max(266, (height * w) / h)
+    const offset = angle === 90 ? (compactZ ? (span * 17) / w : 14) : 0
     camera.left = -span / 2
     camera.right = span / 2
-    camera.top = (span * h) / w / 2
-    camera.bottom = -camera.top
+    camera.top = (span * h) / w / 2 - offset
+    camera.bottom = -(span * h) / w / 2 - offset
     camera.updateProjectionMatrix()
     renderer.setSize(w, h)
     render()
@@ -60,6 +69,12 @@ function setup(el: HTMLDivElement) {
   }
   return {
     reset,
+    orient(next: Config['angle']) {
+      if (next === angle) return
+      angle = next
+      resize()
+      reset()
+    },
     zoom(f: number) {
       camera.zoom = T.MathUtils.clamp(camera.zoom * f, 0.55, 3)
       camera.updateProjectionMatrix()
@@ -80,11 +95,11 @@ function setup(el: HTMLDivElement) {
         group.add(mesh)
       }
       group.position.set(0, 0, 0)
-      const center = new T.Box3()
-        .setFromObject(group)
-        .getCenter(new T.Vector3())
-      group.position.copy(center.negate())
-      render()
+      const bounds = new T.Box3().setFromObject(group)
+      group.position.copy(bounds.getCenter(new T.Vector3()).negate())
+      const size = bounds.getSize(new T.Vector3())
+      zHeight = size.z + size.x * 0.14
+      resize()
     },
     paint(colors: Config['colors']) {
       for (const obj of group.children as T.Mesh<
@@ -105,10 +120,12 @@ function setup(el: HTMLDivElement) {
   }
 }
 export function Viewer({
+  angle,
   parts,
   colors,
   en,
 }: {
+  angle: Config['angle']
   parts: Part[]
   colors: Config['colors']
   en: boolean
@@ -124,6 +141,9 @@ export function Viewer({
     }
     return () => view.current?.dispose()
   }, [])
+  useEffect(() => {
+    view.current?.orient(angle)
+  }, [angle])
   useEffect(() => {
     view.current?.replace(parts)
   }, [parts])

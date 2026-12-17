@@ -904,3 +904,66 @@ dialog canvas {
     padding-bottom: 115px;
   }
 }
+
+.mount-select {
+  margin: 18px 0 12px;
+}
+.z-profile {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+.z-profile .segment button {
+  padding: 8px 3px;
+  gap: 6px;
+}
+.mount-select small {
+  display: block;
+  margin-top: 8px;
+}
+.mount-select .segment button {
+  min-height: 38px;
+  padding-inline: 5px;
+}
+.choice button svg {
+  flex-shrink: 0;
+}
+.choice button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.sensor-note {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--tint);
+  border-radius: var(--corner);
+  font-size: 13px;
+}
+.sensor-note button { justify-self: start; min-height: 36px; }
+.handle-style {
+  display: grid;
+  margin-top: 12px;
+  gap: 9px;
+}
+.style-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.style-options button, .base-style {
+  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+  padding: 7px 10px;
+}
+.style-options button {
+  justify-content: flex-start;
+  gap: 9px;
+}
+.style-options img { width: min(45%, 56px); object-fit: contain; }
+.handle-style button[aria-pressed='true'] {
+  background: var(--active);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.base-style { font-size: 13px; }

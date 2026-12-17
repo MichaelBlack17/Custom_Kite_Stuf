@@ -3,7 +3,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import init from 'manifold-3d'
 import ot from 'opentype.js'
-import { initial } from '../src/config.ts'
+import {
+  initial,
+  simpleDefaults,
+  simpleLength,
+  parseConfig,
+} from '../src/config.ts'
 import { generate } from '../src/model.ts'
 import { inspect, stl } from '../../prototype/stl.mjs'
 const fonts = ['latin', 'cyrillic'].map((name) =>
@@ -23,11 +28,42 @@ for (const angle of [0, 90])
   for (const fingers of [false, true])
     for (const slots of [false, true]) {
       test([angle, fingers, slots].join(' '), () => {
-        const parts = generate(w, { ...initial, angle, fingers, slots }, fonts)
+        const parts = generate(
+          w,
+          {
+            ...initial,
+            handle: angle ? 'z' : 'classic',
+            angle,
+            fingers,
+            slots,
+          },
+          fonts,
+        )
         const ms = parts.map((p) => inspect(stl(p)))
         assert.equal(ms.length, 5)
         assert.equal(ms[0].bounds[2][0], 73)
         const body = ms.at(-1)
+        if (angle === 0) {
+          for (const mesh of ms) {
+            assert.ok(mesh.bounds[1][0] >= -11 && mesh.bounds[1][1] <= 11)
+          }
+          for (const plane of [-11, 11]) {
+            const flat = body.points.filter(([, y]) => y === plane)
+            for (const sign of [-1, 1]) {
+              for (const [low, high] of [
+                [0, 11],
+                [12, 72],
+                [73, 110],
+              ]) {
+                assert.ok(
+                  flat.some(
+                    ([x, , z]) => sign * x > 0 && z >= low && z <= high,
+                  ),
+                )
+              }
+            }
+          }
+        }
         for (const x of [-90, 90]) {
           const rim = body.points.filter(
             ([u, v, z]) => z === 0 && Math.hypot(u - x, v) < 5,
@@ -38,6 +74,47 @@ for (const angle of [0, 90])
         }
       })
     }
+test('Z: projected opening 3 mm below grip, symmetric about Y=0', () => {
+  const { vertices: v, triangles: f } = generate(
+    w,
+    { ...initial, handle: 'z', angle: 90 },
+    fonts,
+  ).at(-1)
+  const height = initial.gap - 3
+  const edges = [Infinity, Infinity]
+  for (let i = 0; i < f.length; i++) {
+    const a = 3 * f[i],
+      b = 3 * f[i % 3 === 2 ? i - 2 : i + 1]
+    if (v[a + 2] > height || v[b + 2] <= height) continue
+    const t = (height - v[a + 2]) / (v[b + 2] - v[a + 2])
+    const y = v[a + 1] + t * (v[b + 1] - v[a + 1])
+    const side = y < 0 ? 0 : 1
+    edges[side] = Math.min(edges[side], Math.abs(y))
+  }
+  assert.ok(Math.abs(edges[0] - edges[1]) < 0.001)
+  assert.ok(edges[0] + edges[1] > 80)
+})
+test('Z: short grip and minimum height keep both feet on the board', () => {
+  for (const spacing of [160, 220]) {
+    const config = {
+      ...initial,
+      handle: 'z',
+      angle: 90,
+      length: 92,
+      diameter: 26,
+      fingers: false,
+      gap: 50,
+      spacing,
+      bore: 9,
+      spacingManual: true,
+      boreManual: true,
+    }
+    const parts = generate(w, config, fonts)
+    const meshes = parts.map((p) => inspect(stl(p)))
+    assert.equal(meshes.at(-1).bounds[2][0], 0)
+    assert.equal(meshes[0].bounds[2][0], 50)
+  }
+})
 test('solid and raised / engraved text', () => {
   const parts = generate(
     w,
@@ -53,7 +130,7 @@ test('solid and raised / engraved text', () => {
     fonts,
   )
   assert.equal(parts.length, 1)
-  inspect(stl(parts[0]))
+  assert.deepEqual(inspect(stl(parts[0])).bounds[1], [-12, 11])
 })
 test('bolt clearance, mixed alphabets and side insert', () => {
   assert.throws(
@@ -68,6 +145,7 @@ test('bolt clearance, mixed alphabets and side insert', () => {
   for (const angle of [0, 90]) {
     const config = {
       ...initial,
+      handle: angle ? 'z' : 'classic',
       angle,
       spacing: 220,
       gap: 110,
@@ -81,6 +159,10 @@ test('bolt clearance, mixed alphabets and side insert', () => {
     }
     const parts = generate(w, config, fonts)
     assert.equal(parts.filter((p) => p.name.startsWith('left-')).length, 2)
+    if (!angle) {
+      for (const p of parts.filter((p) => p.name.startsWith('left-')))
+        assert.equal(inspect(stl(p)).bounds[1][0], -11)
+    }
     for (const p of parts) inspect(stl(p))
   }
 })
@@ -90,4 +172,233 @@ test('reject corrupt mesh before export', () => {
   const broken = good.slice()
   broken.copyWithin(96, 108, 120)
   assert.throws(() => inspect(broken), /Degenerate/)
+})
+for (const handle of ['classic', 'sport', 'ergo', 'z']) {
+  for (const mount of ['round', 'slot']) {
+    test(handle + ' / ' + mount + ' mounting profile after STL import', () => {
+      for (const dims of [
+        {},
+        { spacing: 160, length: 92, diameter: 26, gap: 50, bore: 9 },
+        { spacing: 220, length: 120, diameter: 34, gap: 110, bore: 4 },
+      ]) {
+        const c = {
+          ...initial,
+          handle,
+          mount,
+          angle: handle === 'z' ? 90 : 0,
+          ...dims,
+        }
+        const meshes = generate(w, c, fonts).map((p) => inspect(stl(p)))
+        const body = meshes.at(-1)
+        assert.equal(meshes[0].bounds[2][0], c.gap)
+        assert.equal(body.bounds[2][0], 0)
+        if (handle === 'classic' || handle === 'sport')
+          assert.deepEqual(body.bounds[1], [-11, 11])
+        for (const center of [-c.spacing / 2, c.spacing / 2]) {
+          const travel = mount === 'slot' ? 5 : 0
+          const radius = c.bore / 2
+          const rim = body.points.filter(
+            ([x, y, z]) =>
+              z === 0 &&
+              Math.abs(x - center) <= travel + radius + 0.01 &&
+              Math.abs(y) <= radius + 0.01,
+          )
+          assert.ok(rim.length >= 40)
+          for (const [x, y] of rim) {
+            const dx = Math.max(0, Math.abs(x - center) - travel)
+            assert.ok(Math.abs(Math.hypot(dx, y) - radius) < 0.001)
+          }
+          for (const sign of [-1, 1])
+            assert.ok(
+              rim.some(
+                ([x]) =>
+                  Math.abs(x - center - sign * (travel + radius)) < 0.001,
+              ),
+            )
+        }
+      }
+    })
+  }
+}
+test('slot travel cannot consume grip clearance', () => {
+  const c = { ...initial, spacing: 160, length: 110 }
+  assert.throws(() => generate(w, { ...c, mount: 'slot' }, fonts), /bolt/)
+  assert.ok(generate(w, c, fonts).length > 0)
+})
+for (const [handle, length] of Object.entries({
+  classic: 96,
+  sport: 90,
+  ergo: 90,
+  z: 88,
+})) {
+  test(
+    handle + ' / wider pad, pocket, outboard feet and separate cover',
+    () => {
+      for (const sensor of [false, true]) {
+        const angle = handle === 'z' ? 90 : 0
+        const config = {
+          ...initial,
+          handle,
+          angle,
+          sensor,
+          externalFeet: true,
+          mount: 'slot',
+        }
+        const meshes = Object.fromEntries(
+          generate(w, config, fonts).map((p) => [p.name, inspect(stl(p))]),
+        )
+        const axis = angle ? 1 : 0
+        assert.deepEqual(meshes.pad.bounds[axis], [-length / 2, length / 2])
+        assert.equal(meshes.pad.bounds[2][0], config.gap)
+        const cover = meshes['sensor-cover']
+        assert.equal(Boolean(cover), sensor)
+        if (sensor) {
+          assert.deepEqual(cover.bounds[axis], [-35, 35])
+          assert.ok(
+            Math.abs(
+              cover.bounds[1 - axis][1] - cover.bounds[1 - axis][0] - 2.8,
+            ) < 0.001,
+          )
+          assert.deepEqual(cover.bounds[2], [84.5, 105.5])
+          const back = meshes.body.points.filter(
+            (p) =>
+              Math.abs(p[1 - axis] - (angle ? -9.5 : 9.5)) < 0.001 &&
+              Math.abs(p[axis]) < 26 &&
+              p[2] >= 86 &&
+              p[2] <= 104,
+          )
+          for (const x of [-25, 25])
+            assert.ok(back.some((p) => Math.abs(p[axis] - x) < 0.001))
+        }
+        for (const x of [-90, 90]) {
+          const seat = meshes.body.points.filter(
+            ([u, v, z]) =>
+              z === 6 && Math.abs(u - x) <= 12.51 && Math.abs(v) <= 7.51,
+          )
+          assert.ok(seat.length >= 40)
+        }
+      }
+    },
+  )
+}
+for (const zProfile of ['smooth', 'angular']) {
+  test('Z ' + zProfile + ' / sections, registration and optional parts', () => {
+    for (const externalFeet of [false, true])
+      for (const sensor of [false, true]) {
+        const config = {
+          ...initial,
+          handle: 'z',
+          angle: 90,
+          zProfile,
+          externalFeet,
+          sensor,
+          mount: externalFeet ? 'slot' : 'round',
+        }
+        const parts = generate(w, config, fonts)
+        const meshes = Object.fromEntries(
+          parts.map((p) => [p.name, inspect(stl(p))]),
+        )
+        const radius = zProfile === 'angular' ? 81 : sensor ? 89 : 82
+        assert.deepEqual(meshes.body.bounds[1], [-radius, radius])
+        assert.deepEqual(meshes.pad.bounds[1], [-44, 44])
+        assert.equal(meshes.pad.bounds[2][0], 73)
+        assert.equal(Boolean(meshes['sensor-cover']), sensor)
+        const travel = externalFeet ? 5 : 0
+        for (const x of [-90, 90]) {
+          const rim = meshes.body.points.filter(
+            ([u, v, z]) =>
+              z === 0 && Math.abs(u - x) < travel + 4 && Math.abs(v) < 4,
+          )
+          assert.ok(rim.length >= 40)
+          for (const [u, v] of rim)
+            assert.ok(
+              Math.abs(
+                Math.hypot(Math.max(0, Math.abs(u - x) - travel), v) - 3.3,
+              ) < 0.001,
+            )
+        }
+      }
+  })
+}
+for (const handle of ['classic', 'sport', 'ergo', 'z']) {
+  test(
+    handle + ' / distinct styles keep mount centres and grip clearance',
+    () => {
+      const volumes = new Set()
+      for (const style of ['base', 'stealth', 'sport', 'cnc', 'hybrid']) {
+        const c = { ...initial, handle, style, angle: handle === 'z' ? 90 : 0 }
+        const parts = generate(w, c, fonts).map((p) => inspect(stl(p)))
+        assert.equal(parts[0].bounds[2][0], c.gap)
+        const body = parts.at(-1)
+        assert.deepEqual(body.bounds[0], [-104, 104])
+        volumes.add(Math.round(body.volume))
+        for (const x of [-90, 90]) {
+          const rim = body.points.filter(
+            ([u, v, z]) => z === 0 && Math.hypot(u - x, v) < 4,
+          )
+          assert.ok(rim.length >= 40)
+          assert.ok(
+            rim.every(([u, v]) => Math.abs(Math.hypot(u - x, v) - 3.3) < 0.001),
+          )
+        }
+        if (handle === 'sport' || handle === 'classic')
+          assert.deepEqual(body.bounds[1], [-11, 11])
+      }
+      assert.equal(volumes.size, 5)
+    },
+  )
+}
+test('Simple / dimensions and counterbores of the reference body', () => {
+  const config = parseConfig(readFileSync('examples/simple.json', 'utf8'))
+  const parts = generate(w, config, fonts)
+  assert.equal(parts.length, 1)
+  const { bounds, points } = inspect(stl(parts[0]))
+  assert.deepEqual(bounds, [
+    [-100, 100],
+    [-12.5, 12.5],
+    [0, 40],
+  ])
+  for (const x of [-90, 90]) {
+    for (const [height, r] of [
+      [0, 3],
+      [5, 6.5],
+    ]) {
+      const rim = points.filter(
+        ([u, v, z]) =>
+          z === height && Math.abs(Math.hypot(u - x, v) - r) < 0.001,
+      )
+      assert.ok(rim.length >= 40)
+    }
+  }
+  for (let i = -3; i <= 3; i++)
+    assert.ok(
+      points.some(([x, , z]) => Math.abs(x - (i * 55) / 3) < 0.001 && z === 26),
+    )
+})
+test('Simple / styles, changing board spacing, slots, WOO and TPU', () => {
+  for (const style of ['base', 'stealth', 'cnc', 'sport', 'hybrid'])
+    for (const sensor of [false, true]) {
+      const c = {
+        ...initial,
+        ...simpleDefaults,
+        handle: 'simple',
+        style,
+        sensor,
+        hybrid: true,
+        slots: true,
+        mount: 'slot',
+        spacing: sensor ? 160 : 220,
+      }
+      c.length = simpleLength(c)
+      const parts = generate(w, parseConfig(JSON.stringify(c)), fonts)
+      const meshes = Object.fromEntries(
+        parts.map((p) => [p.name, inspect(stl(p))]),
+      )
+      assert.equal(meshes.pad.bounds[2][0], 26)
+      assert.equal(Boolean(meshes['sensor-cover']), sensor)
+      assert.deepEqual(meshes.body.bounds[0], [
+        -c.spacing / 2 - 15,
+        c.spacing / 2 + 15,
+      ])
+    }
 })

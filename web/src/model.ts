@@ -1,6 +1,13 @@
-import type { ManifoldToplevel, Manifold, Vec2, Vec3 } from 'manifold-3d'
+import type { ManifoldToplevel, Manifold, Vec2 } from 'manifold-3d'
 import type { Font } from 'opentype.js'
-import { validate, zones, type Config } from './config.ts'
+import { arch } from './arch.ts'
+import {
+  validate,
+  zones,
+  slotTravel,
+  simpleLength,
+  type Config,
+} from './config.ts'
 export type Part = {
   name: string
   material: keyof Config['colors']
@@ -77,7 +84,6 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
     b: number,
     h: number,
   ) => keep(keep(M.cube([a, b, h])).translate([x, y, z]))
-  const ball = (p: Vec3, r: number) => keep(keep(M.sphere(r, 32)).translate(p))
   const cyl = (x: number, y: number, z: number, r: number, h: number) =>
     keep(keep(M.cylinder(h, r, r, 48)).translate([x, y, z]))
   const add = (...solids: Manifold[]) => keep(M.union(solids))
@@ -99,36 +105,142 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
     })
   }
   try {
-    const r = c.diameter / 2,
-      L = c.length / 2,
-      z = c.gap + r + (c.fingers ? 3 : 0),
-      top = z + r - 3
-    const axis = (s: number): Vec3 => (c.angle ? [0, s * L, z] : [s * L, 0, z])
-    let grip = hull(ball([-L, 0, z], r), ball([L, 0, z], r))
-    grip = sub(grip, box(-100, -50, top, 200, 100, 35))
-    if (c.fingers)
-      for (const x of [-21, 0, 21]) grip = add(grip, ball([x, 0, z - r + 3], 6))
+    const simple = c.handle === 'simple'
+    const r = c.sensor ? 17 : c.diameter / 2,
+      L = (simple ? simpleLength(c) : c.length) / 2,
+      z = c.gap + r + (c.fingers ? (simple ? 4 : 3) : 0),
+      top = z + r - (c.sensor || simple ? 0 : 3)
+    const travel = c.mount === 'slot' ? slotTravel / 2 : 0
+    const ergo = c.handle === 'ergo'
+    const halfWidth = c.angle
+      ? 15
+      : c.sensor
+        ? 14.5
+        : simple
+          ? 12.5
+          : ergo
+            ? 15
+            : 11
+    let grip = keep(new M(new w.Mesh(arch(c, travel, top))))
+    const through = (x: number, h: number, radius: number) =>
+      keep(keep(cyl(x, h, -25, radius, 50)).rotate([90, 0, 0]))
     if (c.slots) {
-      const through = (x: number) =>
-        keep(keep(cyl(x, z, -25, 2.7, 50)).rotate([90, 0, 0]))
-      grip = sub(grip, hull(through(-22), through(22)))
+      if (c.handle === 'sport') {
+        // Keep the windows on the inside of the recessed bolt channel.
+        for (const s of [-1, 1]) {
+          const x = c.spacing / 2 - travel - (c.externalFeet ? 20 : 17)
+          const end = x - 2 - Math.max(0, x - L - 10) * 0.1
+          grip = sub(
+            grip,
+            hull(
+              through(s * x, c.gap * 0.36, 3.8),
+              through(s * end, c.gap * 0.74, 3.8),
+            ),
+          )
+        }
+      } else if (!c.sensor) {
+        const radius = simple ? 1.15 : 2.7
+        grip = sub(grip, hull(through(-22, z, radius), through(22, z, radius)))
+      }
     }
+
     if (c.hybrid) {
-      const mask = (d: number) =>
-        box(-31 - d, -30, 0, 62 + 2 * d, 60, z - r + 9 + d)
+      function mask(d: number) {
+        const extent =
+          L -
+          (simple ? 2 : c.angle ? 11 : ergo || c.handle === 'sport' ? 10 : 7) +
+          d
+        if (!ergo || c.sensor)
+          return box(
+            -extent,
+            -30,
+            c.gap - 5,
+            2 * extent,
+            60,
+            z - r - c.gap + 5 + (c.sensor ? 6 : simple ? 3 : 9) + d,
+          )
+        const wrap = box(-extent, -25, 0, 2 * extent, 50, top - 5 + d)
+        return sub(wrap, box(-80, -10 + d, z - r + 7 + d, 160, 20 - 2 * d, 60))
+      }
       const pad = keep(grip.intersect(mask(0)))
       take('pad', 'pad', spin(pad))
-      grip = sub(grip, mask(0.2))
+      const seat = mask(0.2)
+
+      grip = sub(grip, seat)
+    }
+    if (c.sensor) {
+      // Local -Y is the opening. The complete cartridge rotates with the grip.
+      const center = top - 15
+      const drill = (
+        x: number,
+        h: number,
+        y: number,
+        radius: number,
+        depth: number,
+      ) => keep(keep(cyl(x, h, -y - depth, radius, depth)).rotate([90, 0, 0]))
+      function rounded(
+        width: number,
+        height: number,
+        y: number,
+        depth: number,
+        radius: number,
+      ) {
+        const corners: Manifold[] = []
+        for (const s of [-1, 1])
+          for (const t of [-1, 1])
+            corners.push(
+              drill(
+                s * (width / 2 - radius),
+                center + t * (height / 2 - radius),
+                y,
+                radius,
+                depth,
+              ),
+            )
+        return keep(M.hull(corners))
+      }
+      // 50 x 18 mm opening, 21 mm behind the lid seat, 5 mm back wall.
+      grip = sub(grip, rounded(50, 18, -16, 25.5, 2))
+      grip = sub(grip, rounded(70.4, 21.4, -16, 4.5, 3.2))
+      let cover = rounded(70, 21, -14.5, 2.8, 3)
+      for (const x of [-30, 30]) {
+        cover = sub(cover, drill(x, center, -16, 1.7, 6))
+        grip = sub(grip, drill(x, center, -13, 1.25, 9.5))
+      }
+      take('sensor-cover', 'ink', spin(cover))
     }
     let body = spin(grip)
     for (const s of [-1, 1]) {
-      const hole = (s * c.spacing) / 2,
-        root = hole - s * 23
-      const base = hull(cyl(root, 0, 0, 17, 11), cyl(hole, 0, 0, 14, 11))
-      const support = hull(cyl(root, 0, 1, 13, 9), ball(axis(s), 12))
-      body = sub(add(body, base, support), cyl(hole, 0, -1, c.bore / 2, 14))
-      const access = keep(body.intersect(cyl(hole, 0, 11.01, 7, 160)))
-      if (access.volume() > 0.001) throw Error('bolt')
+      const hole = (s * c.spacing) / 2
+      if (simple) {
+        const corners: Manifold[] = []
+        for (const x of [-15 - travel, 5 + travel])
+          for (const y of [-1, 1])
+            corners.push(cyl(hole + s * x, y * (halfWidth - 5), 0, 5, 10))
+        body = add(body, keep(M.hull(corners)))
+      } else if (c.externalFeet) {
+        const foot = hull(
+          cyl(hole - s * (travel + (c.angle ? 26 : 18)), 0, 0, halfWidth, 11),
+          cyl(hole + s * travel, 0, 0, halfWidth, 11),
+        )
+        body = add(body, foot)
+      }
+      function channel(radius: number, height: number, depth: number) {
+        const left = cyl(hole - travel, 0, height, radius, depth)
+        return travel
+          ? hull(left, cyl(hole + travel, 0, height, radius, depth))
+          : left
+      }
+      const seat = simple ? 5 : c.externalFeet ? 6 : c.angle ? 9 : 11
+      const clearance = simple ? Math.max(6.5, c.bore / 2 + 2.5) : 7.5
+      body = sub(body, channel(c.bore / 2, -1, seat + 2))
+      body = sub(body, channel(clearance, seat, 165))
+      if (
+        keep(
+          body.intersect(channel(clearance - 0.5, seat + 0.01, 165)),
+        ).volume() > 0.001
+      )
+        throw Error('bolt')
     }
     for (const zone of zones) {
       const { mode, text } = c.labels[zone]
@@ -137,26 +249,42 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
         side = zone === 'left' ? -1 : 1
       const face = keep(
         w.CrossSection.evenOdd(
-          outlines(text.trim(), fonts, upper ? 70 : 18, upper ? 11 : 6),
+          outlines(
+            text.trim(),
+            fonts,
+            upper ? 70 : 18,
+            upper ? 11 : c.angle ? 5 : 6,
+          ),
         ),
       )
       function stamp(delta: number, start: number, depth: number) {
         const profile = delta ? keep(face.offset(delta, 'Round', 2, 16)) : face
         const solid = keep(profile.extrude(depth))
         if (upper) return spin(keep(solid.translate([0, 0, top + start])))
-        // Side marks sit on the rounded mounting boss, facing the rider.
+        // Side marks stay below the recessed bolt channel.
         return keep(
           keep(solid.rotate([90, 0, 0])).translate([
-            side * (c.spacing / 2 - 23),
-            -17 - start,
-            5.5,
+            side *
+              (c.spacing / 2 -
+                (c.angle
+                  ? c.externalFeet
+                    ? 12 + travel
+                    : 0
+                  : c.externalFeet
+                    ? simple
+                      ? 6
+                      : 9 + travel
+                    : 3)),
+            -halfWidth - start,
+            c.angle ? 3.5 : simple ? 5 : 5.5,
           ]),
         )
       }
+      const rounded = !upper && ergo && !c.sensor
       if (mode === 'raised')
-        body = add(body, stamp(0, upper ? -0.5 : -4, upper ? 1.5 : 5))
+        body = add(body, stamp(0, rounded ? -4 : -0.5, rounded ? 5 : 1.5))
       else {
-        const depth = upper ? 1.5 : 4
+        const depth = rounded ? 4 : 1.5
         body = sub(body, stamp(mode === 'inlay' ? 0.15 : 0, -depth, depth + 1))
         if (mode === 'inlay')
           stamp(0, -depth + 0.15, depth - 0.15)

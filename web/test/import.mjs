@@ -15,7 +15,20 @@ const browser = await chromium.launch({ channel: 'msedge' })
 try {
   const page = await browser.newPage()
   await page.addScriptTag({ content: bundle[0].output[0].code })
-  for (const name of ['classic', 'z']) {
+  const handles = ['classic', 'sport', 'ergo', 'z']
+  for (const name of [
+    'classic',
+    'simple',
+    'pocket',
+    'angular-slot',
+    'z',
+    ...handles.flatMap((h) => [h + '-round', h + '-slot']),
+    ...handles.flatMap((h, i) =>
+      ['stealth', 'sport', 'cnc', 'hybrid'].map(
+        (s) => h + '-' + (i ? 'slot' : 'round') + '-' + s,
+      ),
+    ),
+  ]) {
     const file = await readFile('test-output/' + name + '.3mf')
     const report = await page.evaluate(
       (base64) =>
@@ -25,10 +38,33 @@ try {
       file.toString('base64'),
     )
     console.log(name, report)
-    assert.equal(report.meshes, 5)
+    if (name === 'simple') {
+      assert.equal(report.meshes, 4)
+      assert.deepEqual(report.size, [200, 25, 40])
+      continue
+    }
+    assert.equal(report.meshes, name === 'pocket' ? 6 : 5)
     assert.deepEqual(report.palette, ['182638', 'ff6716', 'fff5da'])
-    assert.ok(Math.abs(report.size[0] - 208) < 0.1)
-    assert.ok(Math.abs(report.size[1] - (name === 'classic' ? 34 : 140)) < 0.1)
+    const [handle, mount, style] = name.split('-')
+    const expected =
+      name === 'pocket'
+        ? [209, 29, 110]
+        : [
+            mount === 'slot' ? 218 : 208,
+            handle === 'angular'
+              ? 162
+              : handle === 'z'
+                ? style === 'stealth'
+                  ? 166
+                  : style === 'cnc'
+                    ? 160
+                    : 164
+                : handle === 'ergo'
+                  ? 36
+                  : 22,
+            name === 'z' ? 105 : 103,
+          ]
+    expected.forEach((v, i) => assert.ok(Math.abs(report.size[i] - v) < 0.1))
   }
 } finally {
   await browser.close()

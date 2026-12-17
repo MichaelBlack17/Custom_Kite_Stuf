@@ -1,0 +1,407 @@
+import { simpleLength, type Config } from './config.ts'
+
+// Sections run from the left foot to the right foot in the XZ plane.
+// Each section joins the outside and inside outlines with rounded edges.
+type Section = [
+  outerX: number,
+  outerZ: number,
+  innerX: number,
+  innerZ: number,
+  halfWidth: number,
+  offsetY?: number,
+  corner?: number,
+  legPosition?: number,
+]
+// Sample both rails at the same positions. Extra sections on the straight
+// part allow a pocket to end before either the mounting block or the elbow.
+function straight(
+  half: Section[],
+  start: Section,
+  end: Section,
+  reverse = false,
+) {
+  for (let i = 0; i < 32; i++) {
+    const t = i / 32
+    half.push(
+      [0, 1, 2, 3, 4, 5, 6]
+        .map((k) => start[k]! * (1 - t) + end[k]! * t)
+        .concat(reverse ? 1 - t : t) as Section,
+    )
+  }
+}
+// Model the right half in grip coordinates. After the 90° turn, +Y is
+// the board's -X. The two sides are related by a half turn about Z.
+function transverse(c: Config, travel: number, top: number) {
+  const cnc = c.style === 'cnc',
+    stealth = c.style === 'stealth'
+  const angular =
+    cnc || stealth || (c.style === 'base' && c.zProfile === 'angular')
+  const reach = c.spacing / 2 - (c.externalFeet ? 26 + travel : 0)
+  const footDepth = c.externalFeet ? 13 : 14 + travel
+  const shoulder = c.length / 2 - 9
+  const bottom = c.gap + (c.fingers ? 3 : 0)
+  const width = c.sensor ? 14.5 : c.diameter / 2
+  const corner = c.sensor
+    ? 3
+    : cnc
+      ? 2.5
+      : stealth
+        ? width - 6
+        : angular
+          ? 4
+          : width - 6
+  const half: Section[] = []
+  for (let i = 0; i <= 72; i++) {
+    const x = (shoulder * i) / 72
+    const wave =
+      c.fingers && x < 31.5 ? 1.5 * (1 + Math.cos((2 * Math.PI * x) / 21)) : 0
+    half.push([x, top, x, bottom - wave, width, 0, corner])
+  }
+  const foot: Section = [15, 10, -15, 10, footDepth, reach, angular ? 3 : 5]
+  if (cnc || stealth) {
+    const outer = shoulder + (cnc ? 34 : 37)
+    const inner = shoulder + (cnc ? 11 : 14)
+    const bevel = cnc ? 3 : 7
+    half.push(
+      [outer - (cnc ? 12 : 19), top, shoulder + 5, bottom, width, 0, corner],
+      [
+        outer,
+        top - (cnc ? 12 : 17),
+        inner,
+        bottom - 7,
+        14,
+        reach * 0.09,
+        bevel,
+      ],
+    )
+    straight(
+      half,
+      [
+        outer - (stealth ? 4 : 0),
+        bottom - 13,
+        inner,
+        bottom - 13,
+        14,
+        reach * 0.28,
+        bevel,
+      ],
+      foot,
+      true,
+    )
+    half.push(foot)
+  } else if (angular) {
+    // Paired bevels on both edges of the elbow and a straight main strut.
+    half.push(
+      [shoulder + 21, top, shoulder + 6, bottom, width, 0, corner],
+      [shoulder + 35, top - 14, shoulder + 13, bottom - 7, 14, reach * 0.12, 4],
+      [
+        shoulder + 35,
+        bottom - 11,
+        shoulder + 13,
+        bottom - 11,
+        13,
+        reach * 0.29,
+        4,
+      ],
+      foot,
+    )
+  } else {
+    const center = bottom - 9
+    const outer = top - center
+    // Concentric paths keep the two edges tangent to the central grip.
+    for (let i = 1; i <= 36; i++) {
+      const t = i / 36,
+        a = (t * 2 * Math.PI) / 3
+      const s = Math.sin(a),
+        k = Math.cos(a)
+      half.push([
+        shoulder + outer * s,
+        center + outer * k,
+        shoulder + 9 * s,
+        center + 9 * k,
+        width + (13 - width) * t * t,
+        reach * 0.27 * t * t,
+        corner + (10 - corner) * t * t,
+      ])
+    }
+    const start = half[half.length - 1]
+    // Continue along the tangent before easing into the mounting block.
+    const tangent = Math.min(16, (start[1] - 10) * 0.4)
+    const control = [
+      start[0] - tangent * 0.5,
+      start[1] - (tangent * Math.sqrt(3)) / 2,
+      start[2] - tangent * 0.5,
+      start[3] - (tangent * Math.sqrt(3)) / 2,
+      13,
+      reach * 0.43,
+      10,
+    ]
+    const base = [15, 16, -15, 16, footDepth, reach, 5]
+    for (let i = 1; i <= 24; i++) {
+      const t = i / 24,
+        u = 1 - t
+      const section = start.map(
+        (p, j) =>
+          u ** 3 * p! +
+          3 * u * u * t * control[j] +
+          3 * u * t * t * base[j] +
+          t ** 3 * foot[j]!,
+      ) as Section
+      if (c.style === 'hybrid')
+        section[6] = section[6]! - 4 * Math.sin(Math.PI * t)
+      if (c.style === 'sport')
+        section[6] = section[6]! - 2 * Math.sin(Math.PI * t)
+      section[7] = 1 - t
+      half.push(section)
+    }
+  }
+  half.push([15, 0, -15, 0, footDepth, reach, angular ? 3 : 5])
+  return loft(half.reverse(), angular ? 1 : 8, corner, c.style)
+}
+
+// Low bridge with 10 mm uprights and seven scallop crests. The grip span
+// follows the mounting pattern, leaving the same bend at both ends.
+function simple(c: Config, top: number) {
+  const L = simpleLength(c) / 2
+  const w = c.sensor ? 14.5 : 12.5
+  const angular = c.style === 'stealth' || c.style === 'cnc'
+  const corner =
+    c.style === 'stealth'
+      ? 3.8
+      : c.style === 'cnc'
+        ? 1.5
+        : c.style === 'hybrid'
+          ? 3
+          : 2.5
+  const knee = Math.max(11, c.gap - 15)
+  const half: Section[] = [[L + 25, 0, L + 15, 0, w, 0, corner]]
+  for (let i = 0; i < 32; i++) {
+    const t = i / 32,
+      a = (t * Math.PI) / 2
+    const bevel = (v: number) => (v <= 0.5 ? v * 0.6 : 0.3 + (v - 0.5) * 1.4)
+    const x = angular ? 1 - bevel(t) : Math.cos(a)
+    const h = angular ? bevel(1 - t) : 1 - Math.sin(a)
+    const radius =
+      c.style === 'hybrid' ? corner - 1.6 * Math.sin(t * Math.PI) : corner
+    half.push([
+      L + 25 * x,
+      top - (top - knee) * h,
+      L + 15 * x,
+      c.gap - (c.gap - knee) * h,
+      w,
+      0,
+      radius,
+      t,
+    ])
+  }
+  for (let i = 0; i <= 96; i++) {
+    const x = L * (1 - i / 96)
+    const relief = c.fingers ? 2 * (1 - Math.cos((6 * Math.PI * i) / 96)) : 0
+    half.push([x, top, x, c.gap + relief, w, 0, corner])
+  }
+  return loft(half, angular ? 1 : 6, corner, c.style)
+}
+
+export function arch(c: Config, travel: number, top: number) {
+  if (c.handle === 'simple') return simple(c, top)
+  if (c.angle) return transverse(c, travel, top)
+  const sport = c.handle === 'sport',
+    ergo = c.handle === 'ergo'
+  const H = c.spacing / 2,
+    L = c.length / 2
+  const shoulder = L - (sport || ergo ? 10 : 6)
+  const bottom = c.gap + (c.fingers ? 3 : 0)
+  const outside = c.externalFeet ? H - travel - 10 : H + 14 + travel,
+    inside = H - (c.externalFeet ? 30 : sport ? 29 : ergo ? 18 : 16) - travel
+  const width = c.sensor ? 14.5 : ergo ? 15 : 11
+  const half: Section[] = [[outside, 0, inside, 0, width]]
+  const bez = (a: number, b: number, d: number, e: number, t: number) => {
+    const u = 1 - t
+    return u * u * u * a + 3 * t * u * u * b + 3 * u * t * t * d + t * t * t * e
+  }
+  const cnc = c.style === 'cnc',
+    stealth = c.style === 'stealth'
+  const gripCorner = c.sensor
+    ? 3
+    : cnc
+      ? 2.5
+      : stealth
+        ? Math.min(width - 6, 7)
+        : ergo
+          ? 9
+          : sport
+            ? 5.4
+            : 4.5
+  if (cnc || stealth) {
+    const bevel = cnc ? 3 : Math.min(width - 2, 7)
+    const knee = Math.min(outside, shoulder + (cnc ? 32 : 38))
+    const innerKnee = Math.min(inside, shoulder + (cnc ? 9 : 12))
+    straight(
+      half,
+      [outside, 11, inside, 11, width, 0, bevel],
+      [knee, top - (cnc ? 13 : 19), innerKnee, bottom - 8, width, 0, bevel],
+    )
+    half.push(
+      [knee, top - (cnc ? 13 : 19), innerKnee, bottom - 8, width, 0, bevel],
+      [
+        shoulder + (knee - shoulder) * 0.55,
+        top,
+        shoulder + (innerKnee - shoulder) * 0.45,
+        bottom,
+        width,
+        0,
+        gripCorner,
+      ],
+    )
+  } else
+    for (let i = 0; i < 33; i++) {
+      const t = i / 33
+      const taper = Math.min(
+        1,
+        (ergo ? 0.98 : sport ? 0.8 : 0.42) +
+          (c.style === 'sport' ? -0.14 : c.style === 'hybrid' ? 0.16 : 0),
+      )
+      const radius =
+        c.style === 'hybrid'
+          ? gripCorner + (2.6 - gripCorner) * Math.sin(Math.PI * t) ** 2
+          : c.style === 'sport'
+            ? gripCorner + (5 - gripCorner) * Math.sin(Math.PI * t)
+            : gripCorner
+      half.push([
+        bez(
+          outside,
+          outside - (outside - shoulder) * (1 - taper),
+          Math.min(outside, L + (sport ? 18 : ergo ? 27 : 12)),
+          shoulder,
+          t,
+        ),
+        bez(11, top * (sport ? 0.68 : ergo ? 0.79 : 0.64), top, top, t),
+        bez(
+          inside,
+          inside - (inside - shoulder) * (sport ? 0 : ergo ? 0.37 : 0.61),
+          Math.min(inside, shoulder + (sport ? 19 : ergo ? 12 : 9)),
+          shoulder,
+          t,
+        ),
+        bez(11, bottom * (sport || ergo ? 0.81 : 0.64), bottom, bottom, t),
+        ergo && !c.sensor ? 15 - 3 * Math.sin(Math.PI * t) + t : width,
+        0,
+        radius,
+        Math.min(1, t * 1.65),
+      ])
+    }
+  // Sample the central grip independently of the shoulders so the lowest
+  // finger ridge stays at the requested clearance, including at X = 0.
+  for (let i = 0; i <= 72; i++) {
+    const x = shoulder * (1 - i / 72)
+    const wave =
+      c.fingers && x < 31.5 ? 1.5 * (1 + Math.cos((2 * Math.PI * x) / 21)) : 0
+    half.push([
+      x,
+      top,
+      x,
+      bottom - wave,
+      ergo && !c.sensor
+        ? 16 + 2 * Math.sin((Math.PI * x) / shoulder) ** 2
+        : width,
+    ])
+  }
+  return loft(half, cnc || stealth ? 1 : 6, gripCorner, c.style)
+}
+function loft(
+  half: Section[],
+  steps: number,
+  defaultRadius: number,
+  style: Config['style'],
+) {
+  const rings: Section[] = [
+    ...half
+      .slice(0, -1)
+      .map(([a, b, d, e, w, y = 0, r, t]): Section => [
+        -a,
+        b,
+        -d,
+        e,
+        w,
+        -y,
+        r,
+        t,
+      ]),
+    ...half.reverse(),
+  ]
+  const vertices: number[] = [],
+    indices: number[] = []
+  const detail = style === 'cnc' || style === 'sport'
+  const stride = 4 * (steps + 1) + (detail ? 14 : 0)
+  for (const [
+    x,
+    z,
+    u,
+    v,
+    width,
+    offset = 0,
+    corner = defaultRadius,
+    t = 0,
+  ] of rings) {
+    const len = Math.hypot(x - u, z - v)
+    const radius = Math.min(corner, len / 2 - 0.8)
+    const point = (across: number, y: number) =>
+      vertices.push(
+        u + ((x - u) * across) / len,
+        y + offset,
+        v + ((z - v) * across) / len,
+      )
+    for (let q = 0; q < 4; q++) {
+      for (let i = 0; i <= steps; i++) {
+        const theta = ((q + i / steps) * Math.PI) / 2
+        const across =
+          (q === 0 || q === 3 ? len - radius : radius) +
+          radius * Math.cos(theta)
+        const y = (q < 2 ? 1 : -1) * (width - radius) + radius * Math.sin(theta)
+        point(across, y)
+      }
+      if (detail && (q === 0 || q === 2)) {
+        // Recesses run on the broad faces, not across the printed grip or feet.
+        const sign = q === 0 ? 1 : -1
+        const wave = Math.sin(Math.PI * t)
+        const cut =
+          style === 'cnc'
+            ? Math.min(1, Math.max(0, (0.36 - Math.abs(t - 0.52)) * 18))
+            : wave * wave
+        const middle =
+          style === 'cnc' ? 0.5 : 0.5 + 0.15 * Math.sin(2 * Math.PI * t)
+        const span =
+          style === 'cnc' ? 0.09 + 0.18 * Math.sqrt(cut) : 0.13 + 0.16 * wave
+        for (let j = -3; j <= 3; j++) {
+          const ratio = middle - (sign * span * j) / 3
+          const depth =
+            style === 'cnc'
+              ? Math.abs(j) < 3
+                ? 2.1
+                : 0
+              : (2.5 * (1 + Math.cos((Math.PI * j) / 3))) / 2
+          point(
+            radius + (len - 2 * radius) * ratio,
+            sign * (width - cut * depth),
+          )
+        }
+      }
+    }
+  }
+  const last = (rings.length - 1) * stride
+  for (let j = 0; j < stride; j++) {
+    const next = (j + 1) % stride
+    for (let k = 0; k < last; k += stride) {
+      const a = k + j,
+        b = k + next
+      indices.push(a, a + stride, b, b, a + stride, b + stride)
+    }
+    if (j > 0 && next !== 0)
+      indices.push(0, j, next, last, last + next, last + j)
+  }
+  return {
+    numProp: 3,
+    vertProperties: new Float32Array(vertices),
+    triVerts: new Uint32Array(indices),
+  }
+}

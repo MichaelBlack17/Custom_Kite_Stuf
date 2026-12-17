@@ -1,0 +1,39 @@
+{
+  "version": 4,
+  "zProfile": "smooth",
+  "sensor": false,
+  "externalFeet": false,
+  "handle": "z",
+  "mount": "round",
+  "board": "cks01",
+  "spacing": 180,
+  "bore": 6.6,
+  "spacingManual": false,
+  "boreManual": false,
+  "angle": 90,
+  "gap": 105,
+  "diameter": 30,
+  "length": 110,
+  "fingers": false,
+  "slots": false,
+  "hybrid": false,
+  "colors": {
+    "body": "#cb1027",
+    "pad": "#182638",
+    "ink": "#fff5da"
+  },
+  "labels": {
+    "top": {
+      "text": "",
+      "mode": "inlay"
+    },
+    "left": {
+      "text": "",
+      "mode": "raised"
+    },
+    "right": {
+      "text": "",
+      "mode": "raised"
+    }
+  }
+}

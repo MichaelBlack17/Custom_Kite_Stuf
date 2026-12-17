@@ -95,7 +95,120 @@ try {
     Object.values(zip).forEach(inspect)
     await save('dialog button.action:last-of-type', 'classic.3mf')
     await close()
+    await click('Simple · 0°')
+    await ready()
+    const gap = l('input[aria-label="Просвет под ручкой"]')
+    assert.equal(await gap.inputValue(), '26')
+    await page.waitForTimeout(200)
+    await page.screenshot({ path: 'test-output/simple-' + width + '.png' })
+    await l('.cta').click()
+    await save('dialog button.action:last-of-type', 'simple.3mf')
+    await close()
+    await gap.fill('32')
+    await click('Classic · 0°')
+    await ready()
+    assert.equal(await gap.inputValue(), '73')
+    await click('Simple · 0°')
+    await ready()
+    assert.equal(await gap.inputValue(), '32')
+    await click('Classic · 0°')
+    await ready()
+    await click('Вынесенные площадки')
+    await click('Отсек для датчика WOO')
+    await ready()
+    await click('Скрыть крышку')
+    await page.screenshot({ path: 'test-output/pocket-' + width + '.png' })
+    await l('.cta').click()
+    const pocket = unzipSync(
+      await save('dialog button.action:nth-of-type(1)', 'pocket.zip'),
+    )
+    assert.ok(pocket['sensor-cover.stl'])
+    Object.values(pocket).forEach(inspect)
+    await save('dialog button.action:last-of-type', 'pocket.3mf')
+    await close()
+    await click('Показать крышку')
+    await click('Отсек для датчика WOO')
+    await click('Вынесенные площадки')
+    await ready()
+    for (const [i, name] of ['classic', 'sport', 'ergo', 'z'].entries()) {
+      await l('.choice button').nth(i).click()
+      for (const [j, style] of [
+        'stealth',
+        'sport',
+        'cnc',
+        'hybrid',
+      ].entries()) {
+        await l('.style-options button').nth(j).click()
+        await ready()
+        assert.equal(
+          await l('.style-options button').nth(j).getAttribute('aria-pressed'),
+          'true',
+        )
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        )
+        if (style === 'cnc' && (i === 0 || i === 3)) {
+          await page.waitForTimeout(150)
+          await page.screenshot({
+            path: 'test-output/' + name + '-cnc-' + width + '.png',
+          })
+        }
+        if (width === 1366) {
+          await l('.cta').click()
+          await save(
+            'dialog button.action:last-of-type',
+            name + '-' + (i ? 'slot' : 'round') + '-' + style + '.3mf',
+          )
+          await close()
+        }
+      }
+      await l('.base-style').click()
+      await ready()
+      for (const mount of ['round', 'slot']) {
+        await click(mount === 'slot' ? 'Продольные пазы' : 'Отверстия')
+        await ready()
+        assert.equal(
+          await l('.choice button').nth(i).getAttribute('aria-pressed'),
+          'true',
+        )
+        if (mount === 'slot') {
+          assert.match(await l('.mount-select small').innerText(), /170–190/)
+          assert.ok(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          )
+        }
+        if (width === 1366) {
+          await l('.cta').click()
+          await save(
+            'dialog button.action:last-of-type',
+            name + '-' + mount + '.3mf',
+          )
+          await close()
+        }
+      }
+    }
+    for (const [label, slug] of [
+      ['Плавный', 'smooth'],
+      ['Гранёный', 'angular'],
+    ]) {
+      await click(label)
+      await ready()
+      await page.waitForTimeout(150)
+      await page.screenshot({
+        path: 'test-output/' + slug + '-' + width + '.png',
+      })
+    }
+    await l('.cta').click()
+    await save('dialog button.action:last-of-type', 'angular-slot.3mf')
+    await close()
     await click('Engineering')
+    assert.equal(await l('.z-profile .on').innerText(), 'Гранёный')
+    assert.equal(await l('.mount-select .on').innerText(), 'Продольные пазы')
+    await click('Отверстия')
     await l('aside .board').click()
     await l('dialog .board').nth(1).click()
     await ready()
@@ -104,7 +217,7 @@ try {
     await l('dialog .board').first().click()
     await ready()
     await click('Advanced')
-    await l('.choice button').last().click()
+    await l('.choice button').nth(3).click()
     await l('input[aria-label="Просвет под ручкой"]').fill('85')
     await ready()
     await click('EN')
@@ -115,6 +228,9 @@ try {
     const config = JSON.parse(await save('dialog button.action', 'handle.json'))
     assert.equal(config.gap, 85)
     assert.equal(config.angle, 90)
+    assert.equal(config.handle, 'z')
+    assert.equal(config.zProfile, 'angular')
+    assert.equal(config.mount, 'round')
     const input = l('dialog input[accept=".json"]')
     await input.setInputFiles({
       name: 'invalid.json',
@@ -123,12 +239,14 @@ try {
     })
     await l('[role=alert]').waitFor()
     config.gap = 75
+    config.zProfile = 'smooth'
     await input.setInputFiles({
       name: 'valid.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(config)),
     })
     await ready()
+    assert.equal(await l('.z-profile .on').innerText(), 'Smooth')
     assert.equal(
       await l('input[aria-label="Grip clearance"]').inputValue(),
       '75',

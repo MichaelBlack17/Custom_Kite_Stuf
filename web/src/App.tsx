@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   boards,
+  handles,
+  styles,
+  slotTravel,
   initial,
-  limits,
+  limits as standardLimits,
+  simpleDefaults,
+  simpleLimits,
+  simpleLength,
+  simpleSettings,
   parseConfig,
   selectBoard,
   validate,
@@ -141,16 +148,67 @@ export default function App() {
     [palette, paletteSet] = useState<string[]>([])
   const modal = useRef<HTMLDialogElement>(null)
   const { parts, error, ready } = useBuild(c)
+  const simple = c.handle === 'simple'
+  const limits = simple ? simpleLimits : standardLimits
+  const previous = useRef(simpleSettings(initial))
+  const low = useRef({ ...simpleDefaults, length: 110 })
+  const [hideCover, setHideCover] = useState(false)
+  const visible = useMemo(
+    () =>
+      hideCover && c.sensor
+        ? parts.filter((p) => p.name !== 'sensor-cover')
+        : parts,
+    [parts, hideCover, c.sensor],
+  )
   const t = (ru: string, eng: string) => (en ? eng : ru)
-  const title = c.angle ? 'Z-Handle' : 'Classic'
+  const title = handles[c.handle]
+  const styleNames = {
+    stealth: 'Stealth',
+    sport: 'Sport',
+    cnc: 'CNC',
+    hybrid: 'Hybrid',
+  }
+  const styleInfo = {
+    stealth: t(
+      'Скошенные плечи и широкие фаски',
+      'Sloping shoulders and wide bevels',
+    ),
+    sport: t(
+      'Изогнутые опоры с волнообразным рельефом',
+      'Swept arms with flowing grooves',
+    ),
+    cnc: t(
+      'Прямые грани и углубления в опорах',
+      'Straight edges and recessed panels',
+    ),
+    hybrid: t(
+      'Плавные плечи с плоскими гранями на опорах',
+      'Rounded bends with flat faces on the arms',
+    ),
+  }
+  const fileTitle =
+    c.style !== 'base'
+      ? title + '-' + styleNames[c.style]
+      : c.angle
+        ? title + '-' + c.zProfile
+        : title
+  const profiles = {
+    smooth: t('Плавный', 'Smooth'),
+    angular: t('Гранёный', 'Angular'),
+  }
   const board = boards.find((b) => b.id === c.board)
   const label = c.labels[zone]
   const mm = t('мм', 'mm')
   const names = {
     spacing: t('Межосевое расстояние', 'Bolt spacing'),
-    bore: t('Диаметр отверстий', 'Hole diameter'),
+    bore:
+      c.mount === 'slot'
+        ? t('Ширина паза', 'Slot width')
+        : t('Диаметр отверстий', 'Hole diameter'),
     gap: t('Просвет под ручкой', 'Grip clearance'),
-    diameter: t('Диаметр хвата', 'Grip diameter'),
+    diameter: simple
+      ? t('Толщина хвата', 'Grip thickness')
+      : t('Диаметр хвата', 'Grip diameter'),
     length: t('Длина хвата', 'Grip length'),
   }
   const messages: Record<string, string> = {
@@ -183,8 +241,24 @@ export default function App() {
     return messages[code] || messages.mesh
   }
   function update(delta: Partial<Config>) {
-    set((old) => ({ ...old, ...delta }))
+    set((old) => {
+      const next = { ...old, ...delta }
+      if (next.handle === 'simple') next.length = simpleLength(next)
+      return next
+    })
     say('')
+  }
+  function chooseHandle(handle: Config['handle']) {
+    const entering = handle === 'simple'
+    if (entering !== simple) {
+      if (entering) previous.current = simpleSettings(c)
+      else low.current = simpleSettings(c)
+    }
+    update({
+      ...(entering === simple ? {} : entering ? low.current : previous.current),
+      handle,
+      angle: handle === 'z' ? 90 : 0,
+    })
   }
   function paint(color: string) {
     update({ colors: { ...c.colors, [colorKey]: color } })
@@ -243,7 +317,10 @@ export default function App() {
       </div>
     )
   }
-  function toggle(k: 'fingers' | 'slots' | 'hybrid', caption: string) {
+  function toggle(
+    k: 'fingers' | 'slots' | 'hybrid' | 'sensor' | 'externalFeet',
+    caption: string,
+  ) {
     return (
       <button
         role="switch"
@@ -260,7 +337,11 @@ export default function App() {
     if (!ready) return
     try {
       download(
-        'CKS-' + c.angle + (format === 'stl' ? '-STL.zip' : '.3mf'),
+        'CKS-' +
+          fileTitle +
+          '-' +
+          c.mount +
+          (format === 'stl' ? '-STL.zip' : '.3mf'),
         exportFiles(parts, c.colors, format),
       )
     } catch {
@@ -331,7 +412,10 @@ export default function App() {
     </>
   )
   const json = () =>
-    download('CKS-' + c.angle + '.json', JSON.stringify(c, null, 2))
+    download(
+      'CKS-' + fileTitle + '-' + c.mount + '.json',
+      JSON.stringify(c, null, 2),
+    )
   const modalTitles: Record<string, string> = {
     boards: t('Выбор доски', 'Choose board'),
     files: t('Мои проекты', 'My projects'),
@@ -368,9 +452,11 @@ export default function App() {
             <h1>{title}</h1>
             <div className="sub">
               {c.hybrid ? 'PETG + TPU' : 'PETG'}　·　
-              {c.angle
-                ? t('Поперечный хват', 'Transverse grip')
-                : t('Продольный хват', 'Longitudinal grip')}
+              {c.style !== 'base'
+                ? styleNames[c.style] + ' · ' + c.angle + '°'
+                : c.angle
+                  ? profiles[c.zProfile] + ' · 90°'
+                  : t('Продольный хват', 'Longitudinal grip')}
             </div>
           </div>
           <button
@@ -380,10 +466,11 @@ export default function App() {
           >
             ↔ <span>{t('Размеры', 'Dimensions')}</span>
           </button>
-          <Viewer parts={parts} colors={c.colors} en={en} />
+          <Viewer angle={c.angle} parts={visible} colors={c.colors} en={en} />
           {dims && ready && (
             <div className="measurements">
-              ↔ {c.spacing} {mm}　↕ {c.gap} {mm}　Ø {c.bore} {mm}
+              ↔ {c.spacing} {mm}　↕ {c.gap} {mm}　
+              {c.mount === 'slot' ? '↔' : 'Ø'} {c.bore} {mm}
             </div>
           )}
           {!ready && (
@@ -422,8 +509,8 @@ export default function App() {
                 }
               >
                 <summary>
-                  {t('Крепления', 'Mounts')} · {c.spacing || '—'} / Ø{' '}
-                  {c.bore || '—'} {mm}
+                  {t('Размеры', 'Dimensions')} · {c.spacing || '—'} /{' '}
+                  {c.mount === 'slot' ? '↔' : 'Ø'} {c.bore || '—'} {mm}
                 </summary>
                 {number('spacing')}
                 {number('bore')}
@@ -439,39 +526,180 @@ export default function App() {
             <div className="section">
               <h3>{t('Геометрия', 'Geometry')}</h3>
               <div className="choice">
-                {([0, 90] as const).map((a) => (
+                {(Object.keys(handles) as Config['handle'][]).map((handle) => (
                   <button
-                    key={a}
-                    className={c.angle === a ? 'selected' : ''}
-                    aria-pressed={c.angle === a}
-                    onClick={() => update({ angle: a })}
+                    key={handle}
+                    className={c.handle === handle ? 'selected' : ''}
+                    aria-pressed={c.handle === handle}
+                    onClick={() => chooseHandle(handle)}
                   >
-                    <svg width="26" height="22" viewBox="0 0 26 22">
+                    <svg
+                      aria-hidden="true"
+                      width="30"
+                      height="22"
+                      viewBox="0 0 30 22"
+                    >
                       <path
                         d={
-                          a
-                            ? 'M1 18h4L16 4h6L10 18h15M3 4h13'
-                            : 'M1 18h4L9 4h8l4 14h4'
+                          {
+                            classic:
+                              'M2 18L6 6Q7 4 9 4H21Q23 4 24 6L28 18M6 18L10 8H20L24 18',
+                            sport:
+                              'M1 18L5 9Q7 3 12 3H18Q23 3 25 9L29 18M9 18V12Q9 8 13 8H17Q21 8 21 12V18M5 15L6 12M25 15L24 12',
+                            ergo: 'M2 18Q2 3 15 3T28 18M7 18Q8 8 15 8T23 18M11 4L12 8M19 4L18 8',
+                            z: 'M5 18Q24 6 24 5Q24 3 21 3H6Q3 3 3 6Q3 10 22 18M2 18H8M19 18H25',
+                            simple:
+                              'M1 16H5V13Q5 6 12 6H18Q25 6 25 13V16H29M8 16V13Q8 9 12 9H18Q22 9 22 13V16',
+                          }[handle]
                         }
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth="2"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
                       />
                     </svg>
-                    {a ? 'Z-Handle' : 'Classic'} · {a}°
+                    {handles[handle]} · {handle === 'z' ? 90 : 0}°
                   </button>
                 ))}
               </div>
+              <div className="handle-style">
+                <div className="row">
+                  <h3>{t('Стиль ручки', 'Handle style')}</h3>
+                  <button
+                    className="base-style"
+                    aria-pressed={c.style === 'base'}
+                    onClick={() => update({ style: 'base' })}
+                  >
+                    {t('Базовый', 'Original')}
+                  </button>
+                </div>
+                <div className="style-options">
+                  {styles.map((style) => (
+                    <button
+                      key={style}
+                      aria-pressed={c.style === style}
+                      onClick={() => update({ style })}
+                    >
+                      <img
+                        src={'styles/' + c.handle + '-' + style + '.png'}
+                        width="56"
+                        height="35"
+                        alt=""
+                      />
+                      {styleNames[style]}
+                    </button>
+                  ))}
+                </div>
+                {c.style !== 'base' && <small>{styleInfo[c.style]}</small>}
+              </div>
+              {c.angle === 90 && c.style === 'base' && (
+                <div className="z-profile">
+                  <h3>{t('Профиль Z-Handle', 'Z-Handle profile')}</h3>
+                  <div className="segment">
+                    {(['smooth', 'angular'] as const).map((profile) => (
+                      <button
+                        key={profile}
+                        className={profile === c.zProfile ? 'on' : ''}
+                        aria-pressed={profile === c.zProfile}
+                        onClick={() => update({ zProfile: profile })}
+                      >
+                        <svg
+                          aria-hidden="true"
+                          width="38"
+                          height="28"
+                          viewBox="0 0 42 32"
+                        >
+                          <path
+                            d={
+                              profile === 'smooth'
+                                ? 'M19 29L6 15C1 9 5 4 11 4H31C37 4 41 9 36 15L23 24'
+                                : 'M19 29L4 14V9L9 4H33L38 9V14L23 24'
+                            }
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="3"
+                            strokeLinejoin={
+                              profile === 'smooth' ? 'round' : 'miter'
+                            }
+                          />
+                        </svg>
+                        {profiles[profile]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="mount-select">
+                <h3>{t('Тип крепления', 'Mount type')}</h3>
+                <Seg
+                  items={[
+                    t('Отверстия', 'Round holes'),
+                    t('Продольные пазы', 'Slotted'),
+                  ]}
+                  value={c.mount === 'slot' ? 1 : 0}
+                  change={(i) => update({ mount: i ? 'slot' : 'round' })}
+                />
+                {c.mount === 'slot' && c.spacing > 0 && c.bore > 0 && (
+                  <small>
+                    {t('Между центрами', 'Bolt spacing')}{' '}
+                    {c.spacing - slotTravel}–{c.spacing + slotTravel} {mm} ·{' '}
+                    {t('паз', 'slot')} {+(c.bore + slotTravel).toFixed(2)} ×{' '}
+                    {c.bore} {mm}
+                  </small>
+                )}
+              </div>
+              {simple ? (
+                <small>
+                  {t(
+                    'Вынесенные площадки · длина хвата',
+                    'Outboard feet · grip length',
+                  )}{' '}
+                  {c.length > 0 ? c.length : '—'} {mm}
+                </small>
+              ) : (
+                toggle(
+                  'externalFeet',
+                  t('Вынесенные площадки', 'Outboard feet'),
+                )
+              )}
               {number('gap', true)}
               {advanced && (
                 <>
-                  {number('length', true)}
-                  {number('diameter', true)}
+                  {!simple && number('length', true)}
+                  {!c.sensor && number('diameter', true)}
                 </>
               )}
               {toggle('fingers', t('Разделители пальцев', 'Finger rests'))}
-              {toggle('slots', t('Облегчающие прорези', 'Lightening slot'))}
+              {(!c.sensor || c.handle === 'sport') &&
+                toggle('slots', t('Облегчающие прорези', 'Lightening slot'))}
               {toggle('hybrid', t('Мягкая накладка TPU', 'TPU grip pad'))}
+              {toggle(
+                'sensor',
+                t('Отсек для датчика WOO', 'WOO sensor pocket'),
+              )}
+              {c.sensor && (
+                <div className="sensor-note">
+                  <strong>
+                    {t('Опытная посадка', 'Experimental fit')} · 50 × 21 × 18{' '}
+                    {mm}
+                  </strong>
+                  <small>
+                    {t(
+                      'Проверьте размер датчика. Хват 29 × 34 мм, без центральной прорези. Крышка экспортируется отдельно в составе сборки.',
+                      'Check your sensor size. Grip 29 × 34 mm without a central slot. The cover is exported as a separate part of the assembly.',
+                    )}
+                  </small>
+                  <button
+                    className="accent"
+                    aria-pressed={hideCover}
+                    onClick={() => setHideCover(!hideCover)}
+                  >
+                    {hideCover
+                      ? t('Показать крышку', 'Show cover')
+                      : t('Скрыть крышку', 'Hide cover')}
+                  </button>
+                </div>
+              )}
             </div>
             <div className="section">
               <div className="row">
@@ -506,8 +734,8 @@ export default function App() {
               {colorKey === 'ink' && (
                 <small>
                   {t(
-                    'Цвет для надписей типа «Вставка»',
-                    'Color for inlay lettering',
+                    'Цвет для вставок и крышки датчика',
+                    'Color for inlay lettering and sensor cover',
                   )}
                 </small>
               )}
@@ -612,7 +840,10 @@ export default function App() {
                   e.target.value = ''
                   try {
                     if (f.size > 100000) throw Error('version')
-                    set(parseConfig(await f.text()))
+                    const imported = parseConfig(await f.text())
+                    previous.current = simpleSettings(initial)
+                    low.current = { ...simpleDefaults, length: 110 }
+                    set(imported)
                     open('')
                   } catch (e) {
                     say(

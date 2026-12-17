@@ -41,8 +41,43 @@ export const limits = {
   diameter: [26, 34],
   length: [92, 120],
 } as const
+export const handles = {
+  classic: 'Classic',
+  sport: 'Sport',
+  ergo: 'Ergo',
+  z: 'Z-Handle',
+  simple: 'Simple',
+} as const
+export const slotTravel = 10
+export const simpleDefaults = {
+  gap: 26,
+  diameter: 10,
+  externalFeet: true,
+  slots: false,
+  hybrid: false,
+}
+export function simpleLength(c: Config) {
+  return c.spacing - (c.mount === 'slot' ? slotTravel : 0) - 70
+}
+export const simpleLimits = {
+  ...limits,
+  gap: [20, 75],
+  diameter: [10, 18],
+  length: [80, 150],
+} as const
+export function simpleSettings(c: Config) {
+  const { gap, diameter, length, externalFeet, slots, hybrid } = c
+  return { gap, diameter, length, externalFeet, slots, hybrid }
+}
+export const styles = ['stealth', 'sport', 'cnc', 'hybrid'] as const
 export type Config = {
-  version: 1
+  version: 5
+  style: 'base' | (typeof styles)[number]
+  zProfile: 'smooth' | 'angular'
+  sensor: boolean
+  externalFeet: boolean
+  handle: keyof typeof handles
+  mount: 'round' | 'slot'
   board: string
   spacing: number
   bore: number
@@ -59,7 +94,13 @@ export type Config = {
   labels: Record<(typeof zones)[number], Label>
 }
 export const initial: Config = {
-  version: 1,
+  version: 5,
+  style: 'base',
+  zProfile: 'smooth',
+  sensor: false,
+  externalFeet: false,
+  handle: 'classic',
+  mount: 'round',
   board: 'cks01',
   spacing: 180,
   bore: 6.6,
@@ -94,13 +135,20 @@ export function selectBoard(id: string): Partial<Config> {
 export function validate(c: Config) {
   if (
     !c ||
-    c.version !== 1 ||
+    c.version !== 5 ||
+    (c.style !== 'base' && !styles.includes(c.style)) ||
+    !['smooth', 'angular'].includes(c.zProfile) ||
+    typeof c.sensor !== 'boolean' ||
+    typeof c.externalFeet !== 'boolean' ||
+    !Object.keys(handles).includes(c.handle) ||
+    !['round', 'slot'].includes(c.mount) ||
     ![...boards.map((b) => b.id), 'custom'].includes(c.board)
   )
     return 'version'
-  if (c.angle !== 0 && c.angle !== 90) return 'angle'
+  if (c.angle !== (c.handle === 'z' ? 90 : 0)) return 'angle'
+  if (c.handle === 'simple' && !c.externalFeet) return 'version'
   for (const key of Object.keys(limits) as (keyof typeof limits)[]) {
-    const [min, max] = limits[key]
+    const [min, max] = (c.handle === 'simple' ? simpleLimits : limits)[key]
     if (!Number.isFinite(c[key]) || c[key] < min || c[key] > max) return key
   }
   if (
@@ -125,12 +173,36 @@ export function validate(c: Config) {
     )
       return 'text'
   }
-  if (c.angle === 0 && c.spacing / 2 - c.length / 2 < c.diameter / 2 + 8)
+  const travel = c.mount === 'slot' ? slotTravel : 0
+  if (c.handle === 'simple' && c.length !== simpleLength(c)) return 'length'
+  if (
+    c.handle !== 'simple' &&
+    c.angle === 0 &&
+    (c.spacing - travel - c.length) / 2 < c.diameter / 2 + 8
+  )
     return 'bolt'
   return ''
 }
 export function parseConfig(raw: string): Config {
   const c = JSON.parse(raw)
+  if (c?.version === 1) {
+    c.version = 2
+    c.handle = c.angle === 90 ? 'z' : 'classic'
+    c.mount = 'round'
+  }
+  if (c?.version === 2) {
+    c.version = 3
+    c.sensor = false
+    c.externalFeet = false
+  }
+  if (c?.version === 3) {
+    c.version = 4
+    c.zProfile = 'smooth'
+  }
+  if (c?.version === 4) {
+    c.version = 5
+    c.style = 'base'
+  }
   const error = validate(c)
   if (error) throw Error(error)
   // Only retain known keys when importing untrusted documents.
