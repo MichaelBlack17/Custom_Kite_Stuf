@@ -11,6 +11,7 @@ type Section = [
   offsetY?: number,
   corner?: number,
   legPosition?: number,
+  trailingCorner?: number,
 ]
 // Sample both rails at the same positions. Extra sections on the straight
 // part allow a pocket to end before either the mounting block or the elbow.
@@ -155,8 +156,25 @@ function transverse(c: Config, travel: number, top: number) {
       half.push(section)
     }
   }
+  // Only the trailing corner crosses the counterbore as the strut
+  // moves diagonally. Ease it back to its normal radius above the hole.
+  if (!c.externalFeet) {
+    for (const section of half) {
+      const offset = section[5] ?? 0
+      const t = Math.max(0, Math.min(1, (offset / reach - 0.6) / 0.28))
+      const old = section[6] ?? corner
+      section[8] = old + (13 - old) * t * t * (3 - 2 * t)
+    }
+    // Preserve the vertical side lettering area below the transition.
+    half.push([15, 6.5, -15, 6.5, footDepth, reach, angular ? 3 : 5])
+  }
   half.push([15, 0, -15, 0, footDepth, reach, angular ? 3 : 5])
-  return loft(half.reverse(), angular ? 1 : 8, corner, c.style)
+  return loft(
+    half.reverse(),
+    angular ? 1 : c.externalFeet ? 8 : 16,
+    corner,
+    c.style,
+  )
 }
 
 // Low bridge with 10 mm uprights and seven scallop crests. The grip span
@@ -203,8 +221,8 @@ function simple(c: Config, top: number) {
 }
 
 export function arch(c: Config, travel: number, top: number) {
-  if (c.handle === 'simple') return simple(c, top)
-  if (c.angle) return transverse(c, travel, top)
+  if (c.handle === 'simple') return { mesh: simple(c, top) }
+  if (c.angle) return { mesh: transverse(c, travel, top) }
   const sport = c.handle === 'sport',
     ergo = c.handle === 'ergo'
   const H = c.spacing / 2,
@@ -309,7 +327,35 @@ export function arch(c: Config, travel: number, top: number) {
   // Keep the 15 mm counterbore on a flat face with 0.5 mm spare per
   // side. Crossing the two outer bevels creates peaks in the screw lip.
   const face = stealth && !c.externalFeet && !ergo ? 8 : 0
-  return loft(half, cnc || stealth ? 1 : 6, gripCorner, c.style, face, shoulder)
+  // For outboard Sport feet the leg can lean substantially. Read both
+  // rails at the height of each end of the window, before loft reverses half.
+  function centre(height: number) {
+    function rail(axis: 0 | 2) {
+      const z = axis === 0 ? 1 : 3
+      const i = half.findIndex((s) => s[z] >= height)
+      if (i < 1) throw Error('mesh:body')
+      const a = half[i - 1],
+        b = half[i]
+      const f = (height - a[z]) / (b[z] - a[z])
+      return a[axis] + (b[axis] - a[axis]) * f
+    }
+    return (rail(0) + rail(2)) / 2
+  }
+  const window =
+    sport && c.externalFeet && c.slots
+      ? [centre(c.gap * 0.36), centre(c.gap * 0.74)]
+      : undefined
+  return {
+    mesh: loft(
+      half,
+      cnc || stealth ? 1 : 6,
+      gripCorner,
+      c.style,
+      face,
+      shoulder,
+    ),
+    window,
+  }
 }
 function loft(
   half: Section[],
@@ -322,7 +368,7 @@ function loft(
   const rings: Section[] = [
     ...half
       .slice(0, -1)
-      .map(([a, b, d, e, w, y = 0, r, t]): Section => [
+      .map(([a, b, d, e, w, y = 0, r, t, trailing]): Section => [
         -a,
         b,
         -d,
@@ -331,6 +377,7 @@ function loft(
         -y,
         r,
         t,
+        trailing,
       ]),
     ...half.reverse(),
   ]
@@ -347,6 +394,7 @@ function loft(
     offset = 0,
     corner = defaultRadius,
     t = 0,
+    trailing,
   ] of rings) {
     const len = Math.hypot(x - u, z - v)
     const innerRadius = Math.min(corner, len / 2 - 0.8)
@@ -358,10 +406,16 @@ function loft(
       )
     for (let q = 0; q < 4; q++) {
       const outerLeg = (q === 0 || q === 3) && Math.abs(x) > shoulder
+      const trailingRadius =
+        trailing === undefined
+          ? innerRadius
+          : Math.min(trailing, len / 2 - 0.8, width - 0.5)
       const radius =
-        outerLeg && minOuterHalfFace
-          ? Math.min(innerRadius, width - minOuterHalfFace)
-          : innerRadius
+        q === (offset > 0 ? 1 : 2)
+          ? trailingRadius
+          : outerLeg && minOuterHalfFace
+            ? Math.min(innerRadius, width - minOuterHalfFace)
+            : innerRadius
       for (let i = 0; i <= steps; i++) {
         const theta = ((q + i / steps) * Math.PI) / 2
         const across =
@@ -390,8 +444,10 @@ function loft(
                 ? 2.1
                 : 0
               : (2.5 * (1 + Math.cos((Math.PI * j) / 3))) / 2
+          const inner = sign * offset > 0 ? trailingRadius : innerRadius
+          const outer = q === 0 ? radius : innerRadius
           point(
-            radius + (len - 2 * radius) * ratio,
+            inner + (len - inner - outer) * ratio,
             sign * (width - cut * depth),
           )
         }

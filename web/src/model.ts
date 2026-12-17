@@ -125,15 +125,17 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
           : ergo
             ? 15
             : 11
-    let grip = keep(new M(new w.Mesh(arch(c, travel, top))))
+    const profile = arch(c, travel, top)
+    let grip = keep(new M(new w.Mesh(profile.mesh)))
     const through = (x: number, h: number, radius: number) =>
       keep(keep(cyl(x, h, -25, radius, 50)).rotate([90, 0, 0]))
     if (c.slots) {
       if (c.handle === 'sport') {
         // Keep the windows on the inside of the recessed bolt channel.
         for (const s of [-1, 1]) {
-          const x = c.spacing / 2 - travel - (c.externalFeet ? 20 : 17)
-          const end = x - 2 - Math.max(0, x - L - 10) * 0.1
+          const x = profile.window?.[0] ?? c.spacing / 2 - travel - 17
+          const end =
+            profile.window?.[1] ?? x - 2 - Math.max(0, x - L - 10) * 0.1
           grip = sub(
             grip,
             hull(
@@ -239,6 +241,31 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
       const clearance = simple ? Math.max(6.5, c.bore / 2 + 2.5) : 7.5
       body = sub(body, channel(c.bore / 2, -1, seat + 2))
       body = sub(body, channel(clearance, seat, 165))
+      if (!simple && !c.angle && !c.externalFeet) {
+        // At the outermost generator of the counterbore, find where
+        // the wall exits the sloping leg. Sweep the mouth out at 45°
+        // starting 2 mm lower, without cutting the screw seat.
+        const x = hole + s * travel
+        const v = body.getMesh().vertProperties
+        let lip = Infinity
+        for (let i = 0; i < v.length; i += 3) {
+          if (
+            Math.abs(v[i] - x - s * clearance) < 0.0001 &&
+            Math.abs(v[i + 1]) < 0.0001 &&
+            v[i + 2] > seat + 0.001
+          )
+            lip = Math.min(lip, v[i + 2])
+        }
+        if (!isFinite(lip)) throw Error('bolt')
+        const start = Math.max(seat + 1, lip - 2)
+        body = sub(
+          body,
+          hull(
+            cyl(x, 0, start, clearance, 1),
+            cyl(x + s * clearance, 0, start + clearance, clearance, 150),
+          ),
+        )
+      }
       if (
         keep(
           body.intersect(channel(clearance - 0.5, seat + 0.01, 165)),
@@ -297,6 +324,8 @@ export function generate(w: ManifoldToplevel, c: Config, fonts: Fonts): Part[] {
             .forEach((piece, i) => take(zone + '-' + i, 'ink', piece))
       }
     }
+    // Collapse near-collinear slivers at the curved Ergo mouth before float32 export.
+    if (ergo && !c.externalFeet) body = keep(body.simplify(0.0002))
     take('body', 'body', body)
     parts.forEach(checkMesh)
     return parts
