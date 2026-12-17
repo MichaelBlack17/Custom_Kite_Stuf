@@ -466,7 +466,9 @@ try {
       ctx.fillStyle = '#ff0000'
       ctx.fillRect(0, 0, 40, 40)
       ctx.fillStyle = '#00ff00'
-      ctx.fillRect(40, 0, 40, 40)
+      ctx.fillRect(40, 0, 24, 40)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(64, 0, 16, 40)
       return c.toDataURL().split(',')[1]
     })
     const requests = []
@@ -476,6 +478,30 @@ try {
       mimeType: 'image/png',
       buffer: Buffer.from(pixels, 'base64'),
     })
+    const assigned = l('.paint-parts strong')
+    await assigned.first().waitFor()
+    assert.ok(
+      await l('.paint-parts button').evaluateAll((buttons) =>
+        buttons.every(
+          (b) =>
+            b.scrollWidth <= b.clientWidth &&
+            b.querySelector('span').offsetWidth > 30,
+        ),
+      ),
+    )
+    const expected = ['#ff0000', '#00ff00', '#ffffff']
+    assert.deepEqual(await assigned.allTextContents(), expected)
+    await page.screenshot({ path: 'test-output/paint-' + width + '.png' })
+    await l('.paint-parts button').nth(1).click()
+    await l('dialog button[title="#ffffff"]').click()
+    assert.deepEqual(await assigned.allTextContents(), [
+      '#ff0000',
+      '#ffffff',
+      '#ffffff',
+    ])
+    await click('Auto colors')
+    assert.deepEqual(await assigned.allTextContents(), expected)
+    await l('.paint-parts button').first().click()
     await l('dialog button[title="#00ff00"]').click()
     await l('dialog canvas').click({ position: { x: 10, y: 15 } })
     assert.equal(await l('input[type=color]').inputValue(), '#ff0000')

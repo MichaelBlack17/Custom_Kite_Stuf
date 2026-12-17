@@ -1,3 +1,4 @@
+import { hex, photoPalette } from './palette.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   boards,
@@ -140,11 +141,6 @@ function useBuild(c: Config) {
     ready: !error && key === result.key && result.parts.length > 0,
   }
 }
-function hex(rgb: ArrayLike<number>) {
-  return (
-    '#' + [0, 1, 2].map((i) => rgb[i].toString(16).padStart(2, '0')).join('')
-  )
-}
 export default function App() {
   const [c, set] = useState(initial),
     [surf, theme] = useState(location.hash !== '#engineering'),
@@ -157,7 +153,10 @@ export default function App() {
     [message, say] = useState('')
   const [colorKey, target] = useState<keyof Config['colors']>('body')
   const photo = useRef<HTMLCanvasElement>(null),
-    [palette, paletteSet] = useState<string[]>([])
+    [scheme, setScheme] = useState<ReturnType<typeof photoPalette>>(),
+    photoRevision = useRef(0),
+    [beforePhoto, setBeforePhoto] = useState<Config['colors']>()
+
   const modal = useRef<HTMLDialogElement>(null)
   const { parts, error, ready } = useBuild(c)
   const simple = c.handle === 'simple'
@@ -232,6 +231,11 @@ export default function App() {
   const results = findBoards(query, brand)
   const board = boards.find((b) => b.id === c.board)
   const label = c.labels.top
+  const paintParts = {
+    body: t('Корпус', 'Body'),
+    pad: t('Накладка', 'Pad'),
+    ink: t('Надпись', 'Lettering'),
+  }
   const mm = t('мм', 'mm')
   const names = {
     spacing: t('Межосевое расстояние', 'Bolt spacing'),
@@ -345,6 +349,10 @@ export default function App() {
     document.documentElement.lang = en ? 'en' : 'ru'
   }, [surf, en])
   useEffect(() => {
+    if (dialog !== 'photo') {
+      photoRevision.current++
+      setBeforePhoto(undefined)
+    }
     if (dialog === 'boards') {
       search('')
       filter('')
@@ -492,37 +500,35 @@ export default function App() {
     }
   }
   async function loadPhoto(f: File) {
+    const revision = ++photoRevision.current
+    let img: ImageBitmap | undefined
     try {
-      const img = await createImageBitmap(f),
-        can = photo.current!
-      can.width = 480
-      can.height = Math.max(
-        1,
-        Math.min(800, Math.round((480 * img.height) / img.width)),
+      img = await createImageBitmap(f)
+      const can = photo.current
+      if (!can || revision !== photoRevision.current) return
+      const scale = Math.min(1, 800 / img.width, 800 / img.height)
+      const source = document.createElement('canvas')
+      source.width = Math.max(1, Math.round(img.width * scale))
+      source.height = Math.max(1, Math.round(img.height * scale))
+      const ctx = source.getContext('2d')!
+      ctx.imageSmoothingEnabled = false
+      ctx.drawImage(img, 0, 0, source.width, source.height)
+      const next = photoPalette(
+        ctx.getImageData(0, 0, source.width, source.height).data,
       )
-      const ctx = can.getContext('2d', { willReadFrequently: true })!
-      ctx.drawImage(img, 0, 0, can.width, can.height)
-      img.close()
-      const pixels = ctx.getImageData(0, 0, can.width, can.height).data
-      const counts = new Map<string, { color: string; n: number }>()
-      for (let i = 0; i < pixels.length; i += 16) {
-        const key = [0, 1, 2].map((j) => pixels[i + j] >> 5).join('')
-        const group = counts.get(key) ?? {
-          color: hex(pixels.subarray(i, i + 3)),
-          n: 0,
-        }
-        group.n++
-        counts.set(key, group)
-      }
-      paletteSet(
-        [...counts.values()]
-          .sort((a, b) => b.n - a.n)
-          .slice(0, 7)
-          .map((g) => g.color),
-      )
+      can.width = source.width
+      can.height = source.height
+      can
+        .getContext('2d', { willReadFrequently: true })!
+        .drawImage(source, 0, 0)
+      setBeforePhoto(c.colors)
+      setScheme(next)
+      update({ colors: next.colors })
       say('')
     } catch {
-      say(messages.photo)
+      if (revision === photoRevision.current) say(messages.photo)
+    } finally {
+      img?.close()
     }
   }
   function colors(list: string[]) {
@@ -1242,7 +1248,13 @@ export default function App() {
             </button>
           </>
         )}
-        <div hidden={dialog !== 'photo'}>
+        <div hidden={dialog !== 'photo'} className="photo-panel">
+          <p>
+            {t(
+              'Заполните кадр доской. Самый частый цвет получит корпус, близкий по тону — накладка, самый контрастный — надпись. Фото остаётся на устройстве.',
+              'Fill the frame with the board. The body gets the dominant color, the pad a matching shade and the lettering the strongest contrast. Your photo stays on this device.',
+            )}
+          </p>
           <label className="action">
             {t('Открыть фотографию', 'Open photo')}
             <input
@@ -1256,32 +1268,89 @@ export default function App() {
             />
           </label>
           <canvas
-            hidden={!palette.length}
+            hidden={!scheme}
             ref={photo}
             onClick={(e) => {
               const el = e.currentTarget,
                 rect = el.getBoundingClientRect()
-              paint(
-                hex(
-                  el
-                    .getContext('2d')!
-                    .getImageData(
-                      ((e.clientX - rect.x) * el.width) / rect.width,
-                      ((e.clientY - rect.y) * el.height) / rect.height,
-                      1,
-                      1,
-                    ).data,
-                ),
-              )
+              const pixel = el
+                .getContext('2d')!
+                .getImageData(
+                  ((e.clientX - rect.x) * el.width) / rect.width,
+                  ((e.clientY - rect.y) * el.height) / rect.height,
+                  1,
+                  1,
+                ).data
+              if (pixel[3]) paint(hex(pixel))
             }}
           />
-          <p>
-            {t(
-              'Нажмите на фото или выберите оттенок. Снимок остаётся на устройстве.',
-              'Tap the photo or choose a swatch. Your image stays on this device.',
-            )}
-          </p>
-          {colors(palette)}
+          {scheme && (
+            <>
+              <div className="paint-parts">
+                {(['body', 'pad', 'ink'] as const).map((key) => (
+                  <button
+                    key={key}
+                    aria-pressed={key === colorKey}
+                    onClick={() => target(key)}
+                  >
+                    <span style={{ backgroundColor: c.colors[key] }} />
+                    {paintParts[key]}
+                    <strong>{c.colors[key]}</strong>
+                  </button>
+                ))}
+              </div>
+              <small>
+                {t(
+                  'Выберите деталь, затем оттенок на фото или в палитре.',
+                  'Select a part, then tap the photo or a swatch.',
+                )}
+              </small>
+              {colors(scheme.palette)}
+              {scheme.contrast < 3 && (
+                <p role="status">
+                  {t(
+                    'В палитре мало контраста. Для читаемой надписи попробуйте другой снимок.',
+                    'Low palette contrast. Try another photo for clearer lettering.',
+                  )}
+                </p>
+              )}
+              {label.mode !== 'inlay' && (
+                <p>
+                  {t(
+                    'Отдельный цвет надписи виден в режиме «Вставка». Гравировка и рельеф сохраняют цвет корпуса.',
+                    'Choose Inlay to see the lettering color. Engraved and raised letters share the body color.',
+                  )}
+                </p>
+              )}
+              {!c.hybrid && (
+                <p>
+                  {t(
+                    'Цвет накладки появится при её включении.',
+                    'Enable the pad to see its color.',
+                  )}
+                </p>
+              )}
+              <div className="row">
+                <button
+                  className="accent"
+                  onClick={() => update({ colors: scheme.colors })}
+                >
+                  {t('Автоподбор', 'Auto colors')}
+                </button>
+                {beforePhoto && (
+                  <button
+                    className="accent"
+                    onClick={() => update({ colors: beforePhoto })}
+                  >
+                    {t('Вернуть прежние', 'Restore previous')}
+                  </button>
+                )}
+                <button className="accent" onClick={() => open('')}>
+                  {t('Готово', 'Done')}
+                </button>
+              </div>
+            </>
+          )}
         </div>
         {message && <p role="alert">{message}</p>}
       </dialog>

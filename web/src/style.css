@@ -1213,3 +1213,57 @@ input[aria-invalid='true'] {
 .surf .walls strong {
   color: #ff9968;
 }
+
+.photo-panel canvas {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 23dvh;
+  margin: 12px auto;
+}
+.photo-panel canvas[hidden] {
+  display: none;
+}
+.paint-parts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 14px 0 10px;
+}
+.paint-parts button {
+  display: block;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+  padding: 6px 3px;
+  font-size: 13px;
+}
+.paint-parts button[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--active);
+}
+.paint-parts span {
+  display: block;
+  height: 26px;
+  margin-bottom: 5px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #8099a84d;
+}
+.paint-parts strong {
+  display: block;
+  font: 12px monospace;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.photo-panel .swatches {
+  margin: 14px 4px 18px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.photo-panel .row {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.photo-panel .accent {
+  min-height: 36px;
+}
