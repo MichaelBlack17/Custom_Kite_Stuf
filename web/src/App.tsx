@@ -513,7 +513,7 @@ export default function App() {
       <header>
         <div className="brand">
           <i className="mark" />
-          Custom Kite Stuf
+          Custom Kite Stuff
         </div>
         <Seg
           items={['Engineering', 'Freeride']}

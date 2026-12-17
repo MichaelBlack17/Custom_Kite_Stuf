@@ -1,4 +1,4 @@
 interface:
   display_name: "Тестирование проекта"
   short_description: "Регрессии геометрии, интерфейса и экспорта"
-  default_prompt: "Используй $project-testing для задачи «Регрессии геометрии, интерфейса и экспорта» в Custom Kite Stuf."
+  default_prompt: "Используй $project-testing для задачи «Регрессии геометрии, интерфейса и экспорта» в Custom Kite Stuff."

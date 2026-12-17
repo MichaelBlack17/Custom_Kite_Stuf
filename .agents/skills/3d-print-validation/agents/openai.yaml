@@ -1,4 +1,4 @@
 interface:
   display_name: "Проверка модели для печати"
   short_description: "Проверка сетки, размеров и сборки перед печатью"
-  default_prompt: "Используй $3d-print-validation для задачи «Проверка сетки, размеров и сборки перед печатью» в Custom Kite Stuf."
+  default_prompt: "Используй $3d-print-validation для задачи «Проверка сетки, размеров и сборки перед печатью» в Custom Kite Stuff."

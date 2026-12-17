@@ -1,4 +1,4 @@
 interface:
   display_name: "Инженерные исследования"
   short_description: "Сравнение материалов и планирование испытаний"
-  default_prompt: "Используй $engineering-research для задачи «Сравнение материалов и планирование испытаний» в Custom Kite Stuf."
+  default_prompt: "Используй $engineering-research для задачи «Сравнение материалов и планирование испытаний» в Custom Kite Stuff."

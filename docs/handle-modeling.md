@@ -1,4 +1,4 @@
-# Custom Kite Stuf · Моделирование ручек и контроль топологии
+# Custom Kite Stuff · Моделирование ручек и контроль топологии
 
 Исследование для задачи 11.1. Исходная версия генератора — `35c3c96`, Manifold 3D 4.0.0, JSON v5. [Навык моделирования](../.agents/skills/handle-modeling/SKILL.md) и [контрольный список](../.agents/skills/handle-modeling/references/checklist.md) предназначены для следующих изменений.
 

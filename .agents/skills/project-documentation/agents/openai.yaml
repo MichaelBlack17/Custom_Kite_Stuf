@@ -1,4 +1,4 @@
 interface:
   display_name: "Документация проекта"
   short_description: "Инструкции по запуску и развёртыванию"
-  default_prompt: "Используй $project-documentation для задачи «Инструкции по запуску и развёртыванию» в Custom Kite Stuf."
+  default_prompt: "Используй $project-documentation для задачи «Инструкции по запуску и развёртыванию» в Custom Kite Stuff."

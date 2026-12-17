@@ -1,12 +1,12 @@
-# Custom Kite Stuf · первая тестовая версия
+# Custom Kite Stuff · первая тестовая версия
 
 ## Установка
 
 Понадобятся Git, Node.js 24 и pnpm 11. Проверено на Windows с Node 24.24.0 и pnpm 11.25.0. Скачайте весь репозиторий. Приложение использует фон из docs/concepts и модуль STL из prototype. Ключи API, аккаунты, Blender и серверная база данных для запуска не нужны.
 
 ```sh
-git clone https://github.com/MichaelBlack17/Custom_Kite_Stuf.git
-cd Custom_Kite_Stuf/web
+git clone https://github.com/MichaelBlack17/Custom_Kite_Stuff.git
+cd Custom_Kite_Stuff/web
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm test
 pnpm build

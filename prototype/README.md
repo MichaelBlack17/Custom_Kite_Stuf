@@ -1,4 +1,4 @@
-# Custom Kite Stuf · сравнение геометрических ядер
+# Custom Kite Stuff · сравнение геометрических ядер
 
 [Чертёж и допуски](dimensions.md) · [Числовые параметры](fixture.mjs)
 
