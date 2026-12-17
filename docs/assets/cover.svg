@@ -8,7 +8,7 @@
     <linearGradient id="deck" x2=".2" y2="1">
       <stop stop-color="#42f5d6"/><stop offset=".35" stop-color="#10bfb7"/><stop offset="1" stop-color="#086877"/>
     </linearGradient>
-    <linearGradient id="grip" x2=".15" y2="1">
+    <linearGradient id="grip" x2="0" y2="1">
       <stop stop-color="#ffbf60"/><stop offset=".17" stop-color="#ff893b"/><stop offset=".77" stop-color="#ff5729"/><stop offset="1" stop-color="#cf341d"/>
     </linearGradient>
     <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
@@ -17,7 +17,25 @@
     <pattern id="dots" width="11" height="9" patternUnits="userSpaceOnUse">
       <circle cx="4" cy="4" r="2" fill="#753526"/><circle cx="4" cy="5.6" r="1.5" fill="#ffb157"/>
     </pattern>
-    <path id="shell" fill-rule="evenodd" d="M0 0L45-112Q63-161 123-161H319Q373-161 392-112L440 0H371L334-88Q327-105 308-105H131Q111-105 104-86L69 0Z"/>
+    <linearGradient id="pad" x2="0" y2="1">
+      <stop stop-color="#05121e"/><stop offset=".55" stop-color="#254352"/><stop offset="1" stop-color="#061421"/>
+    </linearGradient>
+    <!-- Both uprights use the same local coordinates, reflected about x=220. -->
+    <path id="half" d="M220-166C183-166 155-161 121-161C79-161 55-143 43-107L0 0H70L101-81Q108-105 133-105Q180-110 220-110"/>
+    <path id="slots" d="M50-34L72-94M82-116Q91-132 109-134M133-134L158-136M182-138L208-139"/>
+    <g id="upright">
+      <path d="M0 0L37-119C49-155 79-175 121-175C155-175 183-180 220-180V-145L86-128Z" fill="#ffca79"/>
+      <path d="M70 0L70-14L101-95Q108-119 133-119L220-124V-110Q180-110 133-105Q108-105 101-81Z" fill="#a6311d"/>
+      <path d="M220-109Q178-109 132-104Q126-91 141-90Q160-94 171-90T194-90Q207-94 220-89V-109" fill="url(#pad)"/>
+      <use xlink:href="#half" fill="url(#grip)" stroke="#ffb457" stroke-width="2"/>
+      <g fill="none" stroke-linecap="round">
+        <path d="M127-167Q178-171 220-172" stroke="#ff8d38" stroke-width="3"/>
+        <use xlink:href="#slots" y="1" stroke="#ffbc68" stroke-width="19"/>
+        <use xlink:href="#slots" stroke="#a43820" stroke-width="16"/>
+        <use xlink:href="#slots" y="2" stroke="#072e3b" stroke-width="12"/>
+      </g>
+      <path d="M123-122L220-127V-114L123-109Z M123-157L220-162V-149L123-144Z" fill="url(#dots)"/>
+    </g>
     <path id="wave" d="M-50 388Q100 295 251 371T553 357T845 355"/>
     <g id="bolt">
       <ellipse rx="25" ry="10" fill="#083747" stroke="#86ffed" stroke-width="2"/>
@@ -53,22 +71,8 @@
     <use xlink:href="#bolt" x="35" y="113"/><use xlink:href="#bolt" x="405" y="113"/>
     <path d="M35 105V-5M405 105V-5" stroke="#ebffed" stroke-width="2" stroke-dasharray="6 6"/>
     <path d="M35 39H405M27 47L43 31M397 47L413 31" stroke="#74e6d8" stroke-width="2"/>
-    <use xlink:href="#shell" transform="translate(25 -19)" fill="#ffca79"/>
-    <path fill="#9d3120" d="M69 0L94-19L131-105L111-126L83-95ZM371 0L396-19L465-19L440 0ZM0 0H69L94-19H25Z"/>
-    <path fill="#f37129" d="M440 0L465-19L417-131Q398-180 344-180L319-161Q373-161 392-112Z"/>
-    <path fill="#ffca79" d="M309-161H320L345-180H334Z"/>
-    <use xlink:href="#shell" fill="url(#grip)" stroke="#ffb457" stroke-width="2"/>
-    <rect x="126" y="-159" width="189" height="51" rx="14" fill="url(#dots)"/>
-    <g fill="none" stroke="#913024" stroke-width="14" stroke-linecap="round">
-      <path d="M51-49L77-109Q83-121 94-125M347-125Q358-122 364-108L389-49"/>
-    </g>
-    <g fill="none" stroke="#062e37" stroke-width="8" stroke-linecap="round">
-      <path d="M54-50L80-109Q86-119 96-124M350-124Q361-118 366-108L391-50"/>
-    </g>
-    <path d="M140-175H329M129-167H318" stroke="#ff973b" stroke-width="3" stroke-linecap="round"/>
-    <g fill="#fff5df" font-family="Arial,sans-serif" font-weight="bold" font-size="15">
-      <text x="22" y="-14">CKS</text>
-    </g>
+    <use xlink:href="#upright"/>
+    <use xlink:href="#upright" transform="translate(440 0) scale(-1 1)"/>
   </g>
   <g transform="translate(69 0)" font-family="Arial, Helvetica, sans-serif">
     <g transform="translate(0 60) skewX(-23)" fill="#ff8142">
