@@ -1,0 +1,4 @@
+interface:
+  display_name: "Моделирование ручек"
+  short_description: "Построение стоек, вырезов и проверка топологии"
+  default_prompt: "Используй $handle-modeling для проверки стоек и вырезов ручки после экспорта."
