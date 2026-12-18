@@ -1267,3 +1267,25 @@ input[aria-invalid='true'] {
 .photo-panel .accent {
   min-height: 36px;
 }
+
+.share,
+.project-warning {
+  width: 100%;
+  padding: 12px;
+  margin-top: 12px;
+  background: var(--active);
+  color: var(--primary);
+  border-radius: var(--corner);
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+.share {
+  justify-content: center;
+}
+.project-warning button {
+  min-width: 32px;
+}
+.project-link {
+  cursor: text;
+}

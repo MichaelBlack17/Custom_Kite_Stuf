@@ -153,7 +153,7 @@ try {
       assert.match(await l('aside .board').innerText(), /185/)
     }
     await l('aside .board').click()
-    assert.equal(await l('.makers button').count(), 8)
+    assert.equal(await l('.makers button').count(), 12)
     await page.waitForFunction(() =>
       [...document.querySelectorAll('.makers img')].every(
         (img) => img.naturalWidth > 0,

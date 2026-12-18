@@ -1,3 +1,4 @@
+import { restoreProject, projectKey, shareURL, readLink } from './projects.ts'
 import { hex, photoPalette } from './palette.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -142,7 +143,10 @@ function useBuild(c: Config) {
   }
 }
 export default function App() {
-  const [c, set] = useState(initial),
+  const [saved] = useState(restoreProject)
+  const [warning, warn] = useState(saved.warning)
+  const [link, setLink] = useState('')
+  const [c, set] = useState(saved.config),
     [surf, theme] = useState(location.hash !== '#engineering'),
     [advanced, mode] = useState(false)
   const [en, lang] = useState(false),
@@ -159,6 +163,57 @@ export default function App() {
 
   const modal = useRef<HTMLDialogElement>(null)
   const { parts, error, ready } = useBuild(c)
+  const incoming = useRef<{ candidate: Config; previous: Config } | null>(null)
+  const current = useRef(c)
+  useEffect(() => {
+    current.current = c
+    const load = incoming.current
+    if (load && load.candidate === c && error) {
+      incoming.current = null
+      set(load.previous)
+      warn('link')
+      return
+    }
+    if (error && c === saved.config && c !== initial && error !== 'mesh') {
+      set(initial)
+      warn('invalid')
+      return
+    }
+    if (!ready) return
+    incoming.current = null
+    try {
+      localStorage.setItem(projectKey, JSON.stringify(c))
+      warn((old) => (old === 'offline' ? '' : old))
+    } catch {
+      warn('offline')
+    }
+  }, [c, ready, error, saved])
+  useEffect(() => {
+    function receive() {
+      if (!location.hash.startsWith('#project')) return
+      try {
+        const candidate = readLink(location.hash)
+        incoming.current = {
+          candidate,
+          previous: incoming.current?.previous ?? current.current,
+        }
+        set(candidate)
+        warn('')
+        open('')
+      } catch {
+        warn('link')
+      }
+      // A reload after editing must restore the latest local revision.
+      history.replaceState(
+        history.state,
+        '',
+        location.pathname + location.search,
+      )
+    }
+    receive()
+    window.addEventListener('hashchange', receive)
+    return () => window.removeEventListener('hashchange', receive)
+  }, [])
   const simple = c.handle === 'simple'
   const limits = simple ? simpleLimits : standardLimits
   const previous = useRef(simpleSettings(initial))
@@ -349,6 +404,7 @@ export default function App() {
     document.documentElement.lang = en ? 'en' : 'ru'
   }, [surf, en])
   useEffect(() => {
+    setLink('')
     if (dialog !== 'photo') {
       photoRevision.current++
       setBeforePhoto(undefined)
@@ -689,6 +745,30 @@ export default function App() {
         </div>
         <aside>
           <div className="settings">
+            {warning && (
+              <p role="alert" className="project-warning">
+                {warning === 'link'
+                  ? t(
+                      'Ссылка повреждена. Сохранён прежний проект.',
+                      'Invalid link. Your previous project is unchanged.',
+                    )
+                  : warning === 'invalid'
+                    ? t(
+                        'Локальная копия повреждена. Открыт стандартный проект.',
+                        'Invalid local copy. Showing the default project.',
+                      )
+                    : t(
+                        'Автосохранение недоступно. Сохраните проект в JSON.',
+                        'Autosave unavailable. Save your project as JSON.',
+                      )}
+                <button
+                  onClick={() => warn('')}
+                  aria-label={t('Скрыть', 'Dismiss')}
+                >
+                  ×
+                </button>
+              </p>
+            )}
             <div className="row">
               <h2>{t('Настройки', 'Settings')}</h2>
               <Seg
@@ -1185,6 +1265,14 @@ export default function App() {
         )}
         {dialog === 'files' && (
           <>
+            <p>
+              {warning === 'offline'
+                ? t('Автосохранение недоступно', 'Autosave unavailable')
+                : t(
+                    'Браузер автоматически сохраняет последнюю корректную модель на этом устройстве.',
+                    'This browser automatically saves the last valid model on this device.',
+                  )}
+            </p>
             <button className="action" disabled={!!error} onClick={json}>
               {t('Сохранить', 'Save')} JSON ↓
             </button>
@@ -1216,6 +1304,43 @@ export default function App() {
                 }}
               />
             </label>
+            <button
+              className="share"
+              disabled={!ready}
+              onClick={async () => {
+                const url = shareURL(location.href, c)
+                setLink(url)
+                say('')
+                try {
+                  await navigator.clipboard.writeText(url)
+                  say(t('Ссылка скопирована', 'Link copied'))
+                } catch {
+                  say(
+                    t(
+                      'Выделите ссылку и скопируйте вручную.',
+                      'Select the link and copy it manually.',
+                    ),
+                  )
+                }
+              }}
+            >
+              {t('Поделиться ссылкой', 'Share link')}
+            </button>
+            {link && (
+              <input
+                className="action project-link"
+                readOnly
+                aria-label={t('Ссылка на проект', 'Project link')}
+                value={link}
+                onFocus={(e) => e.target.select()}
+              />
+            )}
+            <p>
+              {t(
+                'Ссылка содержит параметры и текст надписи без фотографии. Получателю нужен доступ к этому сайту.',
+                'The link includes settings and lettering without the photo. The recipient needs access to this site.',
+              )}
+            </p>
           </>
         )}
         {dialog === 'export' && (

@@ -137,7 +137,12 @@ test('shape styles migrate, round-trip and reject invalid values', () => {
 })
 
 test('real twintips keep model sources, artwork and independent measurements', () => {
-  assert.equal(brands.length, 8)
+  assert.equal(brands.length, 12)
+  assert.equal(catalog.length, 60)
+  assert.equal(findBoards('crazy fly raptor', '').length, 4)
+  assert.equal(findBoards('process c+', 'Eleveight')[0].spacing, 200)
+  assert.equal(findBoards('radical9', 'Flysurfer').length, 1)
+  assert.equal(findBoards('super-e', 'Reedin')[0].name, 'Super E 2026')
   assert.equal(new Set(boards.map((b) => b.id)).size, boards.length)
   assert.deepEqual(
     findBoards('f one trax', '').map((b) => b.spacing),

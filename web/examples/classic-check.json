@@ -1,0 +1,37 @@
+{
+  "version": 9,
+  "letterHeight": null,
+  "engraveDepth": 1.5,
+  "inlayDepth": 1.5,
+  "reliefHeight": 1,
+  "font": "roboto",
+  "style": "base",
+  "zProfile": "smooth",
+  "sensor": false,
+  "externalFeet": false,
+  "handle": "classic",
+  "mount": "round",
+  "board": "cks01",
+  "spacing": 180,
+  "bore": 6.6,
+  "spacingManual": false,
+  "boreManual": false,
+  "angle": 0,
+  "gap": 73,
+  "diameter": 30,
+  "length": 110,
+  "fingers": true,
+  "slots": true,
+  "hybrid": true,
+  "colors": {
+    "body": "#ff6716",
+    "pad": "#182638",
+    "ink": "#fff5da"
+  },
+  "labels": {
+    "top": {
+      "text": "CKS",
+      "mode": "inlay"
+    }
+  }
+}
